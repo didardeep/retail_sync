@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { CRITICALITY_WEIGHT, criticalityOf } from '../src/lib/criticality.js';
-import { currentPosition, geoLabel, mapLink } from '../src/lib/geo.js';
+import { currentPosition, distanceLabel, distanceMetres, geoLabel, mapLink } from '../src/lib/geo.js';
 
 test('criticality comes from the row, or from the old flag and weight', () => {
   assert.equal(criticalityOf({ criticality: 'Medium', is_critical: true }), 'Medium');
@@ -32,4 +32,17 @@ test('geo label and map link', () => {
   assert.equal(geoLabel({ lat: 28.6, lng: 77.2 }), '28.60000, 77.20000');
   assert.equal(geoLabel(null), '');
   assert.equal(mapLink({ lat: 1.5, lng: 2 }), 'https://www.google.com/maps?q=1.5,2');
+});
+
+test('distance between the photo location and the upload location', () => {
+  // Two points in central Delhi, about 2.9 km apart.
+  const gate = { lat: 28.6129, lng: 77.2295 };
+  const bhavan = { lat: 28.6143, lng: 77.1994 };
+  const m = distanceMetres(gate, bhavan);
+  assert.ok(m > 2900 && m < 3000, `got ${m}`);
+  assert.equal(distanceLabel(gate, bhavan), '2.9 km apart');
+  assert.equal(distanceLabel(gate, { lat: 28.6133, lng: 77.2295 }), '44 m apart');
+  assert.equal(distanceMetres(gate, gate), 0);
+  assert.equal(distanceLabel(gate, null), '');
+  assert.equal(distanceLabel(undefined, gate), '');
 });

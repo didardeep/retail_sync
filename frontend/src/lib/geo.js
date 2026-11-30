@@ -29,3 +29,22 @@ export function geoLabel(geo) {
 export function mapLink(geo) {
   return `https://www.google.com/maps?q=${geo.lat},${geo.lng}`
 }
+
+// Straight-line distance in metres between two { lat, lng } points (haversine).
+// null when either point is missing.
+export function distanceMetres(a, b) {
+  const ok = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng)
+  if (!ok(a) || !ok(b)) return null
+  const rad = (d) => (d * Math.PI) / 180
+  const dLat = rad(b.lat - a.lat)
+  const dLng = rad(b.lng - a.lng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+// "40 m apart", "3.2 km apart"; '' when either point is missing.
+export function distanceLabel(a, b) {
+  const m = distanceMetres(a, b)
+  if (m == null) return ''
+  return m < 1000 ? `${Math.round(m)} m apart` : `${(m / 1000).toFixed(1)} km apart`
+}
