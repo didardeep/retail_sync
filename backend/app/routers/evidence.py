@@ -2,8 +2,11 @@
 
 The file goes up here first and the answer or issue then stores the returned
 {"type", "url", "name"} in its evidence list. When the device shared where it
-was, the item also carries "geo": {"lat", "lng", "accuracy", "captured_at"}. Files need a signed-in user to
-read, and their random names cannot be guessed.
+was at upload, the item also carries "geo": {"lat", "lng", "accuracy", "captured_at"}.
+When a JPEG carries the camera's own GPS tags, the item also carries
+"photo_geo": {"lat", "lng", "taken_at"} read from the file. The two are shown
+side by side; nothing is blocked when they differ. Files need a signed-in user
+to read, and their random names cannot be guessed.
 """
 import datetime as dt
 import math
@@ -16,6 +19,7 @@ from fastapi.responses import FileResponse
 
 from ..auth import get_current_user
 from ..models import User
+from ..photo_location import HEADER_BYTES, photo_location
 
 router = APIRouter(prefix="/api/evidence", tags=["evidence"])
 
@@ -97,6 +101,11 @@ async def upload_evidence(
     item = {"type": FILE_TYPES[ext][0], "url": f"/api/evidence/{stored}", "name": file.filename}
     if geo:
         item["geo"] = geo
+    if ext in (".jpg", ".jpeg"):
+        with path.open("rb") as f:
+            from_photo = photo_location(f.read(HEADER_BYTES))
+        if from_photo:
+            item["photo_geo"] = from_photo
     return item
 
 
