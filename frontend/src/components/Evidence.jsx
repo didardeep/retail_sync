@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, MapPin, Paperclip, X } from 'lucide-react';
+import { Camera, ExternalLink, MapPin, Paperclip, X } from 'lucide-react';
 
 import { api } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/Toast';
-import { currentPosition, geoLabel, mapLink } from '@/lib/geo';
+import { currentPosition, distanceLabel, geoLabel, mapLink } from '@/lib/geo';
 
 const isUploaded = (url) => (url || '').startsWith('/api/evidence/');
 
@@ -34,24 +34,32 @@ function useEvidenceSrc(url) {
   return { src, failed };
 }
 
-// Where the photo was taken, linked to a map. Older files have no location.
-function GeoLine({ geo }) {
+// A location linked to a map. Older files have no location.
+// title: what the location is, e.g. "Device location at upload".
+function GeoLine({ geo, icon: Icon, title, when }) {
   const label = geoLabel(geo);
   if (!label) return null;
-  const when = geo.captured_at ? new Date(geo.captured_at).toLocaleString() : '';
+  const at = when ? new Date(when).toLocaleString() : '';
   return (
-    <a href={mapLink(geo)} target="_blank" rel="noreferrer" title={when ? `Taken ${when}` : 'Open in maps'}
+    <a href={mapLink(geo)} target="_blank" rel="noreferrer" title={at ? `${title}, ${at}` : title}
       className="mt-1 flex w-32 items-start gap-0.5 text-[10px] leading-tight text-primary hover:underline">
-      <MapPin className="mt-px size-3 shrink-0" /> <span className="break-all">{label}</span>
+      <Icon className="mt-px size-3 shrink-0" /> <span className="break-all">{label}</span>
     </a>
   );
 }
 
+// Two locations can sit under a photo: where the device was when it was
+// uploaded (geo) and where the camera says the photo was taken (photo_geo,
+// read from the file). Both are shown with the distance between them; nothing
+// is judged from it.
 function EvidenceItem({ item }) {
+  const apart = distanceLabel(item.photo_geo, item.geo);
   return (
     <div>
       <EvidenceThumb item={item} />
-      <GeoLine geo={item.geo} />
+      <GeoLine geo={item.photo_geo} icon={Camera} title="Location stored in the photo" when={item.photo_geo?.taken_at} />
+      <GeoLine geo={item.geo} icon={MapPin} title="Device location at upload" when={item.geo?.captured_at} />
+      {apart && <div className="mt-0.5 w-32 text-[10px] leading-tight text-muted-foreground">{apart}</div>}
     </div>
   );
 }
