@@ -21,8 +21,8 @@ function buildLink(path, params = {}) {
   return parts.length ? `${path}?${parts.join('&')}` : path
 }
 
-export function auditsLink({ stage, status, store, region, quarter, id } = {}) {
-  return buildLink('/audits', { stage, status, store, region, quarter, id })
+export function auditsLink({ stage, status, store, region, quarter, auditor, id } = {}) {
+  return buildLink('/audits', { stage, status, store, region, quarter, auditor, id })
 }
 
 // Scheduling lives on the Audit page; `open` opens the schedule form.

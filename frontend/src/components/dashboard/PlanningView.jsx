@@ -4,6 +4,7 @@ import { Bar, Pie } from 'react-chartjs-2';
 import Panel, { Empty } from '@/components/charts/Panel';
 import Tile from '@/components/Tile';
 import { auditsLink } from '@/lib/links';
+import { UNASSIGNED } from '@/lib/auditRows';
 import {
   ALL_QUARTERS, PLAN_STAGES, UNASSIGNED_REGION, auditStageCounts, auditorWorkload, auditsByQuarter,
   completionRate, groupAuditsByFormat, groupAuditsByRegion, planStage, quarterLabel,
@@ -41,10 +42,13 @@ export default function PlanningView({ audits, yearAudits, stores, quarter, year
   const quarterKey = quarter === ALL_QUARTERS ? undefined : quarter;
   const link = (extra) => navigate(auditsLink({ quarter: quarterKey, ...extra }));
 
+  // Total = To be scheduled + Planned + Ongoing + Completed. Cancelled audits are
+  // left out of the tiles (they still show in the status chart).
   const counts = auditStageCounts(audits);
   const tiles = [
-    { label: 'Total audits', value: counts.total, icon: '📊', tint: '#f3f4f6', go: {} },
-    { label: 'Planned', value: counts.scheduled, icon: '📋', tint: '#e8eefa', go: { stage: 'scheduled' } },
+    { label: 'Total audits', value: counts.active, icon: '📊', tint: '#f3f4f6', go: {} },
+    { label: 'To be scheduled', value: counts.to_schedule, icon: '🗓️', tint: '#f3f4f6', go: { stage: 'scheduled', auditor: UNASSIGNED } },
+    { label: 'Planned', value: counts.planned, icon: '📋', tint: '#e8eefa', go: { stage: 'scheduled' } },
     { label: 'Ongoing', value: counts.in_progress, icon: '⏳', tint: '#fffbeb', go: { stage: 'in_progress' } },
     { label: 'Completed', value: counts.done, icon: '✅', tint: '#ecfdf5', go: { status: 'completed' } },
   ];
@@ -111,7 +115,7 @@ export default function PlanningView({ audits, yearAudits, stores, quarter, year
 
   return (
     <>
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-6">
         {tiles.map((t) => <Tile key={t.label} icon={t.icon} tint={t.tint} label={t.label} value={t.value} onClick={() => link(t.go)} />)}
         <Tile icon="🎯" tint="#ecfdf5" label="Completion rate" value={`${rate}%`} />
       </div>

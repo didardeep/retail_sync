@@ -145,15 +145,25 @@ export function rankScored(scored = []) {
 }
 
 // Audit counts per stage, matching the Audit page when it is filtered with the
-// same stage. `done` is completed plus approved: every audit whose checklist is
-// filled in (the Audit page's ?status=completed). `total` is every audit.
+// same stage. `total` is every audit, cancelled included (the Audit page total).
+//
+// The Planning tiles use a split that always adds up:
+//   active = to_schedule + planned + in_progress + done
+// where `active` leaves out cancelled audits, `to_schedule` is a planned audit
+// with no auditor yet, `planned` one with an auditor, and `done` is completed,
+// approved or rejected (the same rule as planStage, so tiles match the charts).
 export function auditStageCounts(audits = []) {
-  const counts = { total: audits.length, scheduled: 0, in_progress: 0, completed: 0, approved: 0, cancelled: 0 }
+  const counts = {
+    total: audits.length, scheduled: 0, in_progress: 0, completed: 0, approved: 0, rejected: 0, cancelled: 0,
+    to_schedule: 0, planned: 0,
+  }
   for (const a of audits) {
     const stage = stageOf(a.status || 'Planned')
     counts[stage] = (counts[stage] || 0) + 1
+    if (stage === 'scheduled') counts[a.auditor_id ? 'planned' : 'to_schedule'] += 1
   }
-  counts.done = counts.completed + counts.approved
+  counts.done = counts.completed + counts.approved + counts.rejected
+  counts.active = counts.total - counts.cancelled
   return counts
 }
 
