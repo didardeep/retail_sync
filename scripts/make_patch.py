@@ -15,7 +15,7 @@ Full release (a first install):
   overwrite the server's settings.
 
 Mirror (make a server that already runs the app an exact copy of this machine):
-    python scripts/make_patch.py --mirror [<base-commit>] [--out DIR] [--suffix TEXT] [--no-build]
+    python scripts/make_patch.py --mirror [<base-commit>] [--wheels ZIP] [--out DIR] [--suffix TEXT] [--no-build]
   Every tracked file, the built frontend/dist, a consistent snapshot of the
   SQLite database (backend/retail_sync.db) and all of backend/uploads.
   REPLACES the server's data: its audits, users and photos become this
@@ -153,7 +153,7 @@ def db_summary():
     return (version[0] if version else "-"), counts
 
 
-def mirror_text(base, head, flags, has_deleted):
+def mirror_text(base, head, flags, has_deleted, has_wheels):
     steps = [
         "Stop the running server (Ctrl+C in its window). The database must not be open.",
         "Check backend\\.env on the server says  DATABASE_URL=sqlite:///retail_sync.db\n"
@@ -168,10 +168,15 @@ def mirror_text(base, head, flags, has_deleted):
     ]
     if has_deleted:
         steps.append("Run DELETE_FILES.bat from the app folder (removes files deleted since " + base + ").")
-    if flags["pip"]:
+    if flags["pip"] and has_wheels:
+        steps.append("Install the Python packages OFFLINE from the wheels\\ folder this bundle put next to backend\\:\n"
+                     "      backend\\venv\\Scripts\\python.exe -m pip install --no-index --find-links wheels"
+                     " -r backend\\requirements.txt\n"
+                     "   (run inside the app folder; it must end with 'Successfully installed' or 'already satisfied')")
+    elif flags["pip"]:
         steps.append("Install the Python packages (requirements changed):\n"
                      "      backend\\venv\\Scripts\\python.exe -m pip install -r backend\\requirements.txt\n"
-                     "   No internet on the server? Use the wheels zip as in INSTALL (scripts\\make-wheelhouse.bat).")
+                     "   No internet on the server? Rebuild this bundle with --wheels <wheels zip>.")
     steps += [
         "Start the server: scripts\\start-server.bat",
         "Check: open the site and hard refresh (Ctrl+F5); sign in with a login from the dev machine\n"
@@ -246,6 +251,8 @@ def main():
     ap.add_argument("--full", action="store_true", help="full release for a first install")
     ap.add_argument("--mirror", action="store_true",
                     help="exact copy of this machine: code, website, SQLite database and uploads (replaces server data)")
+    ap.add_argument("--wheels", metavar="ZIP",
+                    help="mirror only: put this wheels zip's wheels/ folder in the bundle and install offline from it")
     ap.add_argument("--out", default=str(ROOT), help="output directory (default: repo root)")
     ap.add_argument("--suffix", default="", help="text appended to the zip name, e.g. r2")
     ap.add_argument("--no-build", action="store_true", help="do not run npm build; ship the existing dist/")
@@ -253,6 +260,10 @@ def main():
     args = ap.parse_args()
     if args.mirror and args.full:
         ap.error("--mirror and --full do not go together")
+    if args.wheels and not args.mirror:
+        ap.error("--wheels goes with --mirror")
+    if args.wheels and not Path(args.wheels).is_file():
+        ap.error(f"wheels zip not found: {args.wheels}")
     if not args.mirror and args.full == bool(args.base):
         ap.error("give a base commit for a patch, or --full for a first install (not both)")
 
@@ -317,6 +328,7 @@ def main():
         manifest += [f"Includes {DB_FILE} (schema {version}): "
                      + ", ".join(f"{n} {t}" for t, n in counts.items()),
                      f"Includes {len(upload_files())} files from {UPLOADS_DIR}",
+                     f"Python wheels for offline install: {Path(args.wheels).name if args.wheels else 'not included'}",
                      "Contains password hashes and audit data: keep the zip private. No .env."]
     delete_bat = "@echo off\r\nREM Run from the app folder.\r\n" + "".join(
         f'del /q "{p.replace("/", chr(92))}"\r\n' for p in deleted)
@@ -331,7 +343,12 @@ def main():
                 snap = Path(tmp) / "retail_sync.db"
                 snapshot_db(snap)
                 zf.write(snap, DB_FILE)
-            zf.writestr("APPLY.txt", mirror_text(base, head, flags, bool(deleted)))
+            if args.wheels:
+                with zipfile.ZipFile(args.wheels) as wz:
+                    for name in wz.namelist():
+                        if name.startswith("wheels/") and not name.endswith("/"):
+                            zf.writestr(name, wz.read(name))
+            zf.writestr("APPLY.txt", mirror_text(base, head, flags, bool(deleted), bool(args.wheels)))
         elif args.full:
             zf.writestr("INSTALL.txt", install_text(head))
             zf.writestr("backend/.env", server_env_text())
