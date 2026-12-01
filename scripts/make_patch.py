@@ -153,6 +153,16 @@ def db_summary():
     return (version[0] if version else "-"), counts
 
 
+def first_admin():
+    """Login of an active admin in the shipped database, for install.bat's argument."""
+    con = sqlite3.connect(f"file:{ROOT / DB_FILE}?mode=ro", uri=True)
+    try:
+        row = con.execute("select email from users where role = 'ADMIN' and active = 1 order by email").fetchone()
+    finally:
+        con.close()
+    return row[0] if row else "<admin login>"
+
+
 def mirror_text(base, head, flags, has_deleted, has_wheels):
     steps = [
         "Stop the running server (Ctrl+C in its window). The database must not be open.",
@@ -186,6 +196,30 @@ def mirror_text(base, head, flags, has_deleted, has_wheels):
     ]
     body = "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
     return (f"Mirror bundle at {head}: makes the server an exact copy of the dev machine\n\n{body}\n\n"
+            "NEVER run seed.py or import_master.py on the server: they wipe the database.\n")
+
+
+def mirror_install_text(head, admin_login, has_wheels):
+    steps = [
+        "Stop the old server if it runs (Ctrl+C in its window), then delete the WHOLE old app folder.",
+        "Extract this zip into an empty folder (any name). backend\\, frontend\\, scripts\\"
+        + (" and wheels\\" if has_wheels else "") + " must sit directly inside it.",
+        "Python 3.14, 64-bit, must be installed and on PATH (check: python --version).",
+        "Open a command prompt in that folder and run ONE command:\n"
+        f"      scripts\\install.bat {admin_login}\n"
+        "   It builds backend\\venv and installs the Python packages"
+        + (" from wheels\\ (no internet needed)" if has_wheels else "") + ",\n"
+        "   writes a new backend\\.env (fresh JWT_SECRET, SQLite), checks the tables (already up to date)\n"
+        f"   and reports '{admin_login}: already exists, not changed' (the account came with the database).\n"
+        "   It must end with 'Install finished'.",
+        "Open the firewall if this is a new machine: inbound TCP 8199, intranet only.",
+        "Run scripts\\start-server.bat and leave the window open.",
+        "Open http://<server>:8199 , hard refresh (Ctrl+F5) and sign in with a login from the dev machine.",
+    ]
+    body = "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
+    return (f"Fresh install of mirror {head}: an exact copy of the dev machine (code, website, data, uploads)\n\n"
+            f"{body}\n\n"
+            "Updating in place instead of a fresh install: follow APPLY.txt.\n"
             "NEVER run seed.py or import_master.py on the server: they wipe the database.\n")
 
 
@@ -349,6 +383,7 @@ def main():
                         if name.startswith("wheels/") and not name.endswith("/"):
                             zf.writestr(name, wz.read(name))
             zf.writestr("APPLY.txt", mirror_text(base, head, flags, bool(deleted), bool(args.wheels)))
+            zf.writestr("INSTALL.txt", mirror_install_text(head, first_admin(), bool(args.wheels)))
         elif args.full:
             zf.writestr("INSTALL.txt", install_text(head))
             zf.writestr("backend/.env", server_env_text())
