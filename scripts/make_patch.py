@@ -14,7 +14,16 @@ Full release (a first install):
   never your own dev .env). Patches never contain .env, so an update cannot
   overwrite the server's settings.
 
-Both: records files deleted since the base (DELETE_FILES.bat), writes
+Mirror (make a server that already runs the app an exact copy of this machine):
+    python scripts/make_patch.py --mirror [<base-commit>] [--out DIR] [--suffix TEXT] [--no-build]
+  Every tracked file, the built frontend/dist, a consistent snapshot of the
+  SQLite database (backend/retail_sync.db) and all of backend/uploads.
+  REPLACES the server's data: its audits, users and photos become this
+  machine's. No .env (the server keeps its own settings). With <base-commit>
+  (the commit the server was installed from) it also deletes files removed
+  since then.
+
+All kinds: records files deleted since the base (DELETE_FILES.bat), writes
 PATCH_MANIFEST.txt and APPLY.txt (or INSTALL.txt) into the zip, uses forward
 slashes, and never ships .env, databases, logs, backups, venv, node_modules or
 the Android project. The website is built WITHOUT VITE_API_BASE, so it calls
@@ -25,8 +34,10 @@ Output: <repo root>/RetailSync-patch-<base>-to-<head>.zip  or  RetailSync-full-<
 import argparse
 import importlib.util
 import os
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -41,6 +52,8 @@ EXCLUDE_SUFFIXES = (".pyc", ".dump", ".zip", ".db")
 EXCLUDE_PREFIXES = ("frontend/android/",)  # the phone app is not part of the server
 
 MODELS_FILE = "backend/app/models.py"
+DB_FILE = "backend/retail_sync.db"
+UPLOADS_DIR = "backend/uploads"
 MIGRATIONS_DIR = "backend/migrations/"
 
 
@@ -112,6 +125,65 @@ def check_dist_is_for_the_site():
                                  "different server. Delete frontend/dist and rebuild without VITE_API_BASE.")
 
 
+def snapshot_db(dest):
+    """Copy the SQLite database with SQLite's own backup, so a write in progress
+    (dev server running) cannot leave a half-written file in the zip."""
+    src = sqlite3.connect(f"file:{ROOT / DB_FILE}?mode=ro", uri=True)
+    dst = sqlite3.connect(dest)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+
+
+def upload_files():
+    folder = ROOT / UPLOADS_DIR
+    return sorted(p.relative_to(ROOT).as_posix() for p in folder.rglob("*") if p.is_file()) if folder.is_dir() else []
+
+
+def db_summary():
+    con = sqlite3.connect(f"file:{ROOT / DB_FILE}?mode=ro", uri=True)
+    try:
+        version = con.execute("select version_num from alembic_version").fetchone()
+        counts = {t: con.execute(f"select count(*) from {t}").fetchone()[0]
+                  for t in ("users", "stores", "questions", "checklists", "audits", "issues")}
+    finally:
+        con.close()
+    return (version[0] if version else "-"), counts
+
+
+def mirror_text(base, head, flags, has_deleted):
+    steps = [
+        "Stop the running server (Ctrl+C in its window). The database must not be open.",
+        "Check backend\\.env on the server says  DATABASE_URL=sqlite:///retail_sync.db\n"
+        "   This bundle carries a SQLite database; it does nothing for PostgreSQL.",
+        "In the app folder, delete the old website, database and uploads so nothing stale is left:\n"
+        "      rmdir /s /q frontend\\dist\n"
+        "      rmdir /s /q backend\\uploads\n"
+        "      del /q backend\\retail_sync.db backend\\retail_sync.db-wal backend\\retail_sync.db-shm\n"
+        "   (THIS ERASES THE SERVER'S DATA. It is replaced by the data in this zip.)",
+        "Unzip this bundle OVER the app folder, overwriting everything.\n"
+        "   Explorer 'Extract All' into the app folder, or: tar -xf <bundle.zip> -C <app folder>",
+    ]
+    if has_deleted:
+        steps.append("Run DELETE_FILES.bat from the app folder (removes files deleted since " + base + ").")
+    if flags["pip"]:
+        steps.append("Install the Python packages (requirements changed):\n"
+                     "      backend\\venv\\Scripts\\python.exe -m pip install -r backend\\requirements.txt\n"
+                     "   No internet on the server? Use the wheels zip as in INSTALL (scripts\\make-wheelhouse.bat).")
+    steps += [
+        "Start the server: scripts\\start-server.bat",
+        "Check: open the site and hard refresh (Ctrl+F5); sign in with a login from the dev machine\n"
+        "   (users and passwords came with the database); /api/health returns 200;\n"
+        "   backend\\logs\\app.log has no 500s (scripts\\view-logs.bat).",
+        "Everyone has to sign in again (the server's JWT_SECRET signs new sessions).",
+    ]
+    body = "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
+    return (f"Mirror bundle at {head}: makes the server an exact copy of the dev machine\n\n{body}\n\n"
+            "NEVER run seed.py or import_master.py on the server: they wipe the database.\n")
+
+
 def apply_text(base, head, flags, has_deleted):
     steps = ["Stop the running server (Ctrl+C in its window)."]
     if flags["dist"]:
@@ -172,17 +244,29 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("base", nargs="?", help="commit the server currently runs, e.g. b0f35f4 (not with --full)")
     ap.add_argument("--full", action="store_true", help="full release for a first install")
+    ap.add_argument("--mirror", action="store_true",
+                    help="exact copy of this machine: code, website, SQLite database and uploads (replaces server data)")
     ap.add_argument("--out", default=str(ROOT), help="output directory (default: repo root)")
     ap.add_argument("--suffix", default="", help="text appended to the zip name, e.g. r2")
     ap.add_argument("--no-build", action="store_true", help="do not run npm build; ship the existing dist/")
     ap.add_argument("--no-dist", action="store_true", help="do not ship frontend/dist (patch only)")
     args = ap.parse_args()
-    if args.full == bool(args.base):
+    if args.mirror and args.full:
+        ap.error("--mirror and --full do not go together")
+    if not args.mirror and args.full == bool(args.base):
         ap.error("give a base commit for a patch, or --full for a first install (not both)")
 
     head = git("rev-parse", "--short", "HEAD").strip()
     dirty = bool(git("status", "--porcelain", "--", ".").strip())
-    if args.full:
+    if args.mirror:
+        if not (ROOT / DB_FILE).is_file():
+            print(f"{DB_FILE} not found: the mirror needs the SQLite database")
+            return 1
+        base = git("rev-parse", "--short", args.base).strip() if args.base else None
+        deleted = collect(base)[1] if base else []
+        changed = sorted(set(collect_all()) | set(upload_files()))
+        since_base = collect(base)[0] if base else changed
+    elif args.full:
         base, (changed, deleted) = None, (collect_all(), [])
     else:
         base = git("rev-parse", "--short", args.base).strip()
@@ -191,7 +275,7 @@ def main():
             print(f"No changes since {base}")
             return 1
 
-    frontend_changed = args.full or any(p.startswith("frontend/") for p in changed + deleted)
+    frontend_changed = args.full or args.mirror or any(p.startswith("frontend/") for p in changed + deleted)
     ship_dist = frontend_changed and not args.no_dist
     dist = []
     if ship_dist:
@@ -204,13 +288,17 @@ def main():
         check_dist_is_for_the_site()
 
     flags = {
-        "pip": "backend/requirements.txt" in changed,
+        "pip": "backend/requirements.txt" in (since_base if args.mirror else changed),
         "schema": MODELS_FILE in changed or any(p.startswith(MIGRATIONS_DIR) for p in changed),
         "dist": ship_dist,
         "backend": any(p.startswith("backend/") for p in changed),
     }
-    kind = "full" if args.full else "patch"
-    label = (f"full-{head}" if args.full else f"patch-{base}-to-{head}") + ("-dirty" if dirty else "")
+    kind = "mirror" if args.mirror else "full" if args.full else "patch"
+    if args.mirror:
+        label = f"mirror-{head}"
+    else:
+        label = f"full-{head}" if args.full else f"patch-{base}-to-{head}"
+    label += "-dirty" if dirty else ""
     if args.suffix:
         label += f"-{args.suffix}"
     manifest = [f"Kind: {kind}", f"Base commit: {base or '-'}", f"Head commit: {head}",
@@ -224,6 +312,12 @@ def main():
     manifest += ["", f"Built frontend files shipped: {len(dist)}"]
     if args.full:
         manifest += ["Includes backend/.env (generated: fresh JWT_SECRET, SQLite database): keep the zip private"]
+    if args.mirror:
+        version, counts = db_summary()
+        manifest += [f"Includes {DB_FILE} (schema {version}): "
+                     + ", ".join(f"{n} {t}" for t, n in counts.items()),
+                     f"Includes {len(upload_files())} files from {UPLOADS_DIR}",
+                     "Contains password hashes and audit data: keep the zip private. No .env."]
     delete_bat = "@echo off\r\nREM Run from the app folder.\r\n" + "".join(
         f'del /q "{p.replace("/", chr(92))}"\r\n' for p in deleted)
 
@@ -232,7 +326,13 @@ def main():
         for rel in sorted(set(changed) | set(dist)):
             zf.write(ROOT / rel, rel)
         zf.writestr("PATCH_MANIFEST.txt", "\n".join(manifest) + "\n")
-        if args.full:
+        if args.mirror:
+            with tempfile.TemporaryDirectory() as tmp:
+                snap = Path(tmp) / "retail_sync.db"
+                snapshot_db(snap)
+                zf.write(snap, DB_FILE)
+            zf.writestr("APPLY.txt", mirror_text(base, head, flags, bool(deleted)))
+        elif args.full:
             zf.writestr("INSTALL.txt", install_text(head))
             zf.writestr("backend/.env", server_env_text())
         else:
