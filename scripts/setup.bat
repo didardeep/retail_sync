@@ -66,7 +66,11 @@ echo.
 echo Frontend...
 where npm >nul 2>&1
 if errorlevel 1 goto :nonpm
-call "%~dp0build-frontend.bat" nopause || goto :fail
+call "%~dp0build-frontend.bat" nopause && goto :done
+REM The build fails on a server without internet (npm ci). A release or mirror zip
+REM ships a prebuilt frontend\dist, so use it instead of stopping the install.
+if not exist "%WEBAPP%\frontend\dist\index.html" goto :fail
+echo WARNING: the frontend build failed - using the shipped frontend\dist instead.
 goto :done
 :nonpm
 if exist "%WEBAPP%\frontend\dist\index.html" goto :usedist
