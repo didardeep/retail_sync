@@ -21,28 +21,42 @@ export function normalizeView(view) {
 
 // The history status filter works in stages. Old links carry raw statuses
 // (Planned, Ongoing, Completed ...); map those onto the stage they belong to.
+// Filter values that are not a stage: the Total / To be scheduled / Scheduled
+// tiles (same split as the dashboard), plus overdue and sent back.
+const EXTRA_STATUSES = ['overdue', 'changes_requested', 'active', 'to_schedule', 'planned']
+
 export function normalizeStatus(status) {
   if (!status) return ''
-  if (status === 'overdue' || status === 'changes_requested') return status
+  if (EXTRA_STATUSES.includes(status)) return status
+  // Old links: Approved is no longer a stage of its own, it is Completed.
+  if (status === 'approved') return 'completed'
   if (STAGES.some((s) => s.value === status)) return status
   return stageOf(status)
 }
 
-// Rows a status filter keeps. `completed` also keeps approved rows (both are
-// "submitted" to the auditor, same as the dashboard); `overdue` keeps scheduled
-// rows dated before today. The dashboard counts use the same rules.
+// Rows a status filter keeps. The tiles of the Audit page and the dashboard's
+// planning tiles share these rules, so a count and the list it opens agree:
+//   active      = every audit except cancelled (the Total tile)
+//   to_schedule = scheduled, no auditor yet
+//   planned     = scheduled, with an auditor
+//   completed   = submitted: Completed, Approved and Rejected
+//   overdue     = open and past its planned end
 export function statusMatches(row, status, now = new Date()) {
   const wanted = normalizeStatus(status)
   if (!wanted) return true
   if (wanted === 'overdue') return isOverdue(row, now)
   if (wanted === 'changes_requested') return row.status === 'Changes Requested'
-  if (wanted === 'completed') return row.stage === 'completed' || row.stage === 'approved'
+  if (wanted === 'active') return row.stage !== 'cancelled'
+  if (wanted === 'to_schedule') return row.stage === 'scheduled' && !row.auditor_id
+  if (wanted === 'planned') return row.stage === 'scheduled' && !!row.auditor_id
+  if (wanted === 'completed') return row.stage === 'completed' || row.stage === 'rejected'
   return row.stage === wanted
 }
 
 const STATUS_LABELS = {
-  scheduled: 'Scheduled', in_progress: 'In progress', completed: 'Submitted',
-  approved: 'Approved', cancelled: 'Cancelled', overdue: 'Overdue', changes_requested: 'Changes requested',
+  scheduled: 'Scheduled', in_progress: 'In progress', completed: 'Completed',
+  cancelled: 'Cancelled', overdue: 'Overdue', changes_requested: 'Changes requested',
+  active: 'All except cancelled', to_schedule: 'To be scheduled', planned: 'Scheduled',
 }
 
 // Label of the "Filter: ... (clear)" chip; '' when there is no status filter.

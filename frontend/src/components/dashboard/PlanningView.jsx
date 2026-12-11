@@ -42,11 +42,15 @@ export default function PlanningView({ audits, yearAudits, stores, quarter, year
   const quarterKey = quarter === ALL_QUARTERS ? undefined : quarter;
   const link = (extra) => navigate(auditsLink({ quarter: quarterKey, ...extra }));
 
+  // Total = To be scheduled + Planned + Ongoing + Completed. Cancelled audits are
+  // left out of the tiles (they still show in the status chart).
   const counts = auditStageCounts(audits);
   const tiles = [
-    { label: 'Total audits', value: counts.total, icon: '📊', tint: '#f3f4f6', go: {}, info: CRITERIA.totalAudits },
-    { label: 'Planned', value: counts.scheduled, icon: '📋', tint: '#e8eefa', go: { stage: 'scheduled' }, info: CRITERIA.planned },
-    { label: 'Ongoing', value: counts.in_progress, icon: '⏳', tint: '#fffbeb', go: { stage: 'in_progress' }, info: CRITERIA.ongoingPlan },
+    // Same tiles, words and filters as the Audit Management page.
+    { label: 'Total audits', value: counts.active, icon: '📊', tint: '#f3f4f6', go: {}, info: CRITERIA.totalAudits },
+    { label: 'To be scheduled', value: counts.to_schedule, icon: '🗓️', tint: '#f3f4f6', go: { status: 'to_schedule' }, info: CRITERIA.toSchedule },
+    { label: 'Scheduled', value: counts.planned, icon: '📋', tint: '#e8eefa', go: { status: 'planned' }, info: CRITERIA.planned },
+    { label: 'In progress', value: counts.in_progress, icon: '⏳', tint: '#fffbeb', go: { stage: 'in_progress' }, info: CRITERIA.ongoingPlan },
     { label: 'Completed', value: counts.done, icon: '✅', tint: '#ecfdf5', go: { status: 'completed' }, info: CRITERIA.completedPlan },
   ];
   const rate = completionRate(audits);
@@ -112,7 +116,7 @@ export default function PlanningView({ audits, yearAudits, stores, quarter, year
 
   return (
     <>
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-6">
         {tiles.map((t) => <Tile key={t.label} icon={t.icon} tint={t.tint} label={t.label} value={t.value} info={t.info} onClick={() => link(t.go)} />)}
         <Tile icon="🎯" tint="#ecfdf5" label="Completion rate" value={`${rate}%`} info={CRITERIA.completionRate} onClick={() => link({ status: 'completed' })} />
       </div>

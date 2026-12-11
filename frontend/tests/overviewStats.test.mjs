@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 
 import {
   averageScore, bucketScoredStores, formatAverages, groupAuditsByRegion,
-  groupObservationsByRisk, auditStageCounts, rankScored, scoreStores,
+  groupObservationsByRisk, auditStageCounts, auditsByQuarter, planStage, rankScored, scoreStores,
 } from '../src/lib/overviewStats.js';
-import { auditRows, filterRows } from '../src/lib/auditRows.js';
+import { UNASSIGNED, auditRows, filterRows } from '../src/lib/auditRows.js';
 import { statusMatches } from '../src/components/audit/auditHelpers.js';
 
 const obs = [
@@ -96,11 +96,10 @@ test('dashboard stage counts equal Audit page rows for the same stage', () => {
   const raw = audits.map((a) => ({ ...a, store_id: 'S1' }));
   const counts = auditStageCounts(raw);
   const rows = auditRows(raw);
-  for (const stage of ['scheduled', 'in_progress', 'completed', 'approved', 'cancelled']) {
+  for (const stage of ['scheduled', 'in_progress', 'completed', 'cancelled']) {
     assert.equal(counts[stage], filterRows(rows, { stage }).length, stage);
   }
-  assert.equal(counts.completed, 2);
-  assert.equal(counts.approved, 1);
+  assert.equal(counts.completed, 3); // Approved counts as Completed
   assert.equal(counts.done, 3);
   assert.equal(counts.total, rows.length);
   // the Completed tile links to ?status=completed, which keeps completed and approved rows
@@ -113,4 +112,69 @@ test('region drill list equals Audit page rows for that region', () => {
     if (g.region === 'Unassigned') continue;
     assert.equal(filterRows(rows, { region: g.region }).length, g.count);
   }
+});
+
+// ---- Planning tiles must add up ---------------------------------------------
+// Total audits = To be scheduled + Planned + Ongoing + Completed, with cancelled
+// audits left out. The fixture mirrors Q4 2026 in the demo data: 25 audits, of
+// which 3 are cancelled, so the tiles must show 22 and not 25.
+function q4Fixture() {
+  const make = (n, status, auditor_id = 'U1') =>
+    Array.from({ length: n }, () => ({ status, auditor_id, store_id: 'S1', scheduled_at: '2026-11-10T10:00:00' }));
+  return [
+    ...make(10, 'Planned'), ...make(2, 'Planned', null),
+    ...make(3, 'Ongoing'), ...make(1, 'Changes Requested'),
+    ...make(5, 'Completed'), ...make(1, 'Approved'),
+    ...make(3, 'Cancelled'),
+  ].map((a, i) => ({ ...a, id: `A${i + 1}` }));
+}
+
+const tileSum = (c) => c.to_schedule + c.planned + c.in_progress + c.done;
+
+test('planning tiles: Q4 fixture gives 22 active audits split 2 / 10 / 4 / 6', () => {
+  const c = auditStageCounts(q4Fixture());
+  assert.equal(c.total, 25);
+  assert.equal(c.cancelled, 3);
+  assert.equal(c.active, 22);
+  assert.equal(c.to_schedule, 2);
+  assert.equal(c.planned, 10);
+  assert.equal(c.in_progress, 4);
+  assert.equal(c.done, 6);
+  assert.equal(tileSum(c), c.active);
+});
+
+test('planning tiles: the boxes add up to Total for every mix of statuses', () => {
+  const statuses = ['Planned', 'Ongoing', 'Changes Requested', 'Completed', 'Approved', 'Rejected', 'Cancelled', 'Planned - Draft', undefined];
+  for (let seed = 0; seed < 200; seed++) {
+    const list = Array.from({ length: seed % 37 }, (_, i) => ({
+      id: `A${i}`, status: statuses[(i * 7 + seed) % statuses.length], auditor_id: (i + seed) % 3 ? 'U1' : null,
+    }));
+    const c = auditStageCounts(list);
+    assert.equal(tileSum(c), c.active, `seed ${seed}`);
+    assert.equal(c.active + c.cancelled, list.length, `seed ${seed}`);
+  }
+});
+
+test('planning tiles: Completed tile agrees with the status chart, rejected included', () => {
+  const list = [...q4Fixture(), { id: 'R1', status: 'Rejected', auditor_id: 'U1', store_id: 'S1' }];
+  const c = auditStageCounts(list);
+  assert.equal(c.done, list.filter((a) => planStage(a) === 'done').length);
+  for (const st of ['scheduled', 'in_progress', 'cancelled']) {
+    const chart = list.filter((a) => planStage(a) === st).length;
+    assert.equal(st === 'scheduled' ? c.to_schedule + c.planned : c[st], chart, st);
+  }
+});
+
+test('planning tiles: quarter chart totals minus cancelled equal the Total tile', () => {
+  const list = q4Fixture();
+  const q4 = auditsByQuarter(list, 2026).find((q) => q.quarter === 'q4');
+  assert.equal(q4.total, list.length);
+  assert.equal(q4.total - q4.cancelled, auditStageCounts(list).active);
+});
+
+test('To be scheduled tile equals Audit page rows for stage=scheduled & auditor=unassigned', () => {
+  const list = q4Fixture();
+  const rows = auditRows(list);
+  assert.equal(auditStageCounts(list).to_schedule,
+    filterRows(rows, { stage: 'scheduled', auditor: UNASSIGNED }).length);
 });

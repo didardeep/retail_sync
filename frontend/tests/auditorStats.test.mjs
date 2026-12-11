@@ -126,10 +126,10 @@ test('auditOptions builds one option per active latest checklist', () => {
   assert.equal(s1[1].row, null);
 });
 
-test('statusBreakdown counts equal rows and completed includes approved', () => {
+test('statusBreakdown counts equal rows and completed includes signed-off audits', () => {
   const rows = [
     { stage: 'scheduled' }, { stage: 'scheduled' }, { stage: 'in_progress' },
-    { stage: 'completed' }, { stage: 'approved' }, { stage: 'cancelled' },
+    { stage: 'completed' }, { stage: 'completed' }, { stage: 'cancelled' },
   ];
   const out = statusBreakdown(rows, NOW);
   assert.deepEqual(out.map((s) => s.key), ['scheduled', 'in_progress', 'completed', 'cancelled']);
@@ -140,7 +140,7 @@ test('statusBreakdown counts equal rows and completed includes approved', () => 
 test('monthlyScoreTrend averages by submitted month over a 6 month window', () => {
   const rows = [
     { stage: 'completed', percent: 80, submitted_at: '2031-05-02T10:00:00' },
-    { stage: 'approved', percent: 60, submitted_at: '2031-05-10T10:00:00' },
+    { stage: 'completed', percent: 60, submitted_at: '2031-05-10T10:00:00' },
     { stage: 'completed', percent: 90, date: '2031-03-10T10:00:00' },
     { stage: 'in_progress', percent: 50, submitted_at: '2031-05-11T10:00:00' },
     { stage: 'completed', percent: 10, submitted_at: '2030-01-01T10:00:00' },
@@ -173,7 +173,7 @@ test('storeLatestScores keeps the latest completed audit per store, best first',
   const rows = [
     { stage: 'completed', store_id: 'S1', store: 'Alpha', percent: 60, submitted_at: '2031-04-01T10:00:00' },
     { stage: 'completed', store_id: 'S1', store: 'Alpha', percent: 85, submitted_at: '2031-05-01T10:00:00' },
-    { stage: 'approved', store_id: 'S2', store: 'Beta', percent: 90, submitted_at: '2031-03-01T10:00:00' },
+    { stage: 'completed', store_id: 'S2', store: 'Beta', percent: 90, submitted_at: '2031-03-01T10:00:00' },
     { stage: 'scheduled', store_id: 'S3', store: 'Gamma', percent: null },
     { stage: 'completed', store_id: 'S4', store: 'Delta', percent: null },
   ];

@@ -58,7 +58,7 @@ test('top open issues sort by priority and skip closed ones', () => {
 test('stage breakdown uses statuses.js stages and equals the rows shown', () => {
   const slices = stageBreakdown(rows);
   const by = Object.fromEntries(slices.map((s) => [s.key, s.count]));
-  assert.deepEqual(by, { scheduled: 1, in_progress: 2, completed: 2, approved: 1, cancelled: 1 });
+  assert.deepEqual(by, { scheduled: 1, in_progress: 2, completed: 3, cancelled: 1 });
   for (const s of slices) assert.equal(s.count, s.rows.length);
   assert.equal(slices.reduce((n, s) => n + s.count, 0), rows.length);
 });

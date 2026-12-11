@@ -348,7 +348,7 @@ export default function Issues() {
 
   function handleExport() {
     const headers = ['ID', 'Audit ID', 'Title', 'Priority', 'Status', 'Store', 'Assignee', 'Due', 'Overdue'];
-    const rows = issues.map(i => [i.id, i.aid, i.title, i.pri, i.status, i.store, i.assignee, i.due, i.ov ? 'Yes' : 'No']);
+    const rows = issues.map(i => [i.id, i.aid, i.title, i.pri, i.status, i.store, i.assignee, i.due, KPI_TEST.overdue(i) ? 'Yes' : 'No']);
     exportCSV(rows, headers, 'issues.csv');
     toast('CSV exported');
   }
@@ -443,7 +443,7 @@ export default function Issues() {
                     <button className="-my-2.5 py-2.5 text-[11.5px] font-semibold text-primary hover:underline" onClick={e => { e.stopPropagation(); navigate(auditsLink({ id: i.aid })); }}>{i.aid}</button>
                   ) : <span />}
                   <div className="flex items-center gap-1.5">
-                    {i.ov && <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-800">Overdue</span>}
+                    {KPI_TEST.overdue(i) && <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-800">Overdue</span>}
                     <button className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-base md:h-[22px] md:w-[22px] md:text-[10px]" onClick={e => { e.stopPropagation(); openEditIssue(i.id); }}>&#x270F;&#xFE0F;</button>
                     {canDelete && <button className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-base text-destructive md:h-[22px] md:w-[22px] md:text-[10px]" onClick={e => { e.stopPropagation(); deleteIssue(i.id); }}>&#x1F5D1;</button>}
                   </div>
@@ -470,7 +470,7 @@ export default function Issues() {
                 {/* dates */}
                 <div className="mt-1.5 flex items-center justify-between">
                   <span className="text-[10.5px] text-muted-foreground">Created {i.created}</span>
-                  <span className="text-[11px] font-semibold" style={{ color: i.ov ? '#e02424' : 'var(--text3)' }}>Due {i.due}</span>
+                  <span className="text-[11px] font-semibold" style={{ color: KPI_TEST.overdue(i) ? '#e02424' : 'var(--text3)' }}>Due {i.due}</span>
                 </div>
               </div>
             )) : (
@@ -499,14 +499,14 @@ export default function Issues() {
                         <div className="mb-1 text-xs font-semibold text-foreground">{i.title}</div>
                         <div className="mb-1.5 flex flex-wrap gap-1">
                           <Badge className={prC(i.pri)}>{i.pri}</Badge>
-                          {i.ov && <Badge className="bg-red-50 text-red-800">Overdue</Badge>}
+                          {KPI_TEST.overdue(i) && <Badge className="bg-red-50 text-red-800">Overdue</Badge>}
                         </div>
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1">
                             <div className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white', avC(i.assignee||'U'))}>{(i.assignee||'U')[0]}</div>
                             <span className="text-[11px] text-muted-foreground">{i.store}</span>
                           </div>
-                          <span className="text-[10.5px]" style={{ color: i.ov ? '#e02424' : 'var(--text3)' }}>{i.due}</span>
+                          <span className="text-[10.5px]" style={{ color: KPI_TEST.overdue(i) ? '#e02424' : 'var(--text3)' }}>{i.due}</span>
                         </div>
                       </div>
                     )) : (

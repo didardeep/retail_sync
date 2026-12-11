@@ -2,7 +2,7 @@
 // in the shape from lib/auditRows.js (auditRows) and never touch the network.
 import { isOverdue } from './auditRows.js'
 
-const isDone = (r) => r.stage === 'completed' || r.stage === 'approved'
+const isDone = (r) => r.stage === 'completed'
 
 function ms(iso) {
   const t = iso ? new Date(iso).getTime() : NaN
