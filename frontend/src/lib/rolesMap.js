@@ -9,8 +9,8 @@ export const ROLE_PAGES = {
   STORE_MANAGER: ['my-store', 'issues', 'audits', 'email'],
   // An auditee only follows up the issues assigned to them.
   AUDITEE: ['my-issues', 'email'],
-  // Follow escalated issues; read-only.
-  CLUSTER_HEAD: ['issues', 'email'],
+  // Follow escalated issues and the audits of their region; read-only.
+  CLUSTER_HEAD: ['issues', 'audits', 'email'],
   HO_OPERATIONS: ['issues', 'email'],
 }
 

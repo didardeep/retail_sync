@@ -168,6 +168,31 @@ def test_cluster_head_sees_their_region_read_only(client, db, tokens, user_ids):
     assert r.status_code == 403
 
 
+def test_cluster_head_sees_the_audits_of_their_region_only(client, db):
+    store = db.get(Store, "T001")
+    store.region = "North India"
+    db.commit()
+    north = Audit(id=next_audit_id(db), store_id="T001", status="Planned")
+    db.add(north)
+    db.commit()
+    west = Audit(id=next_audit_id(db), store_id="T002", status="Planned")
+    db.add(west)
+    db.commit()
+    near = _login(client, _person(db, ROLE_CLUSTER_HEAD, "North India"))
+
+    listed = [a["id"] for a in client.get("/api/audits", headers=near).json()]
+    assert north.id in listed and west.id not in listed
+    assert client.get(f"/api/audits/{north.id}", headers=near).status_code == 200
+    assert client.get(f"/api/audits/{west.id}", headers=near).status_code == 403
+
+
+def test_store_manager_cannot_open_another_stores_audit(client, db, tokens):
+    other = Audit(id=next_audit_id(db), store_id="T002", status="Planned")
+    db.add(other)
+    db.commit()
+    assert client.get(f"/api/audits/{other.id}", headers=tokens["sm1"]).status_code == 403
+
+
 def test_exceptions_find_the_rule_breakers_only(client, db):
     review = dt.date(2026, 6, 1)
     db.add_all([
