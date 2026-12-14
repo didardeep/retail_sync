@@ -53,6 +53,40 @@ export function itemsOfAudits(items = [], audits = []) {
   return items.filter((it) => ids.has(it.audit_id))
 }
 
+// Whether an issue belongs to `quarter` of `year`. Like observations on the
+// Dashboard, it sits in the quarter of its audit's planned start, so the
+// counts match there. An issue raised by hand, with no audit, goes by the day
+// it was raised.
+export function issueInQuarter(issue, quarter, year) {
+  if (quarter === ALL_QUARTERS || !quarter) return true
+  const when = issue?.audit_planned_at || (issue?.audit_id ? null : issue?.created_at)
+  if (!when) return false
+  return quarterOf(when) === quarter && new Date(when).getFullYear() === year
+}
+
+// Store scores built from audits, in the shape of the imported store scores
+// ({ [store_id]: { q1, q2, q3, q4 } }) so scoreFor reads either. A store's
+// score in a quarter is the average of its audits scheduled in that quarter
+// that have a score. Pass submitted audits only. Imported scores are left
+// out, so the stores counted always match the audits counted.
+export function auditScoreMap(audits = []) {
+  const sums = {}
+  for (const a of audits) {
+    if (typeof a.score !== 'number' || !Number.isFinite(a.score) || !a.store_id || !a.scheduled_at) continue
+    const q = quarterOf(a.scheduled_at)
+    if (!q) continue
+    const cell = ((sums[a.store_id] ||= {})[q] ||= { total: 0, n: 0 })
+    cell.total += a.score
+    cell.n += 1
+  }
+  const out = {}
+  for (const [sid, quarters] of Object.entries(sums)) {
+    out[sid] = {}
+    for (const [q, { total, n }] of Object.entries(quarters)) out[sid][q] = total / n
+  }
+  return out
+}
+
 const usable = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
 
 // A usable score is a finite number above 0; null/0/missing means "not scored".

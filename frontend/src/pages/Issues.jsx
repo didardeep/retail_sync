@@ -13,6 +13,7 @@ import { EvidenceList, EvidencePicker } from '../components/Evidence';
 import { useUrlFilters } from '@/lib/useUrlFilters';
 import { auditsLink } from '@/lib/links';
 import { needsReview } from '@/lib/statuses';
+import { ALL_QUARTERS, issueInQuarter } from '@/lib/overviewStats';
 
 function stBorder(s) {
   return s === 'In Progress' ? '#00338D' : s === 'Resolved' ? '#0e9f6e' : s === 'On Hold' ? '#f59e0b' : s === 'Closed' ? '#6b7280' : '#e02424';
@@ -101,7 +102,7 @@ function IssueContext({ issue, showAudit }) {
 export default function Issues() {
   const toast = useToast();
   const navigate = useNavigate();
-  const { filters, setFilter, setMany, clearAll } = useUrlFilters(['status', 'priority', 'store', 'kpi', 'id']);
+  const { filters, setFilter, setMany, clearAll } = useUrlFilters(['status', 'priority', 'store', 'kpi', 'id', 'quarter']);
   const [issues, setIssues] = useState([]);
   const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -205,7 +206,12 @@ export default function Issues() {
   const storeOpts = [...new Set(issues.map(i => i.store).filter(Boolean))];
   const assigneeOpts = [...new Set(issues.map(i => i.assignee).filter(Boolean))];
 
-  const filtered = issues.filter(i => {
+  // The quarter filter narrows the tiles too, so each quarter's numbers match the
+  // Dashboard (an issue sits in the quarter of its audit's planned start).
+  const year = new Date().getFullYear();
+  const inQuarter = issues.filter(i => issueInQuarter(i, filters.quarter || ALL_QUARTERS, year));
+
+  const filtered = inQuarter.filter(i => {
     if (search) {
       const q = search.toLowerCase();
       if (!(i.title||'').toLowerCase().includes(q) && !(i.desc||'').toLowerCase().includes(q)) return false;
@@ -220,11 +226,11 @@ export default function Issues() {
 
   const tableData = filtered;
 
-  /* KPI counts from full issues array */
-  const totalCount = issues.length;
-  const openNotDue = issues.filter(KPI_TEST.open_not_due).length;
-  const overdueCount = issues.filter(KPI_TEST.overdue).length;
-  const completedCount = issues.filter(KPI_TEST.completed).length;
+  /* KPI counts over the selected quarter, before the other filters */
+  const totalCount = inQuarter.length;
+  const openNotDue = inQuarter.filter(KPI_TEST.open_not_due).length;
+  const overdueCount = inQuarter.filter(KPI_TEST.overdue).length;
+  const completedCount = inQuarter.filter(KPI_TEST.completed).length;
 
   // A tile shows only the issues it counts (and clears the status / priority
   // dropdowns, which would otherwise hide some of them); clicking it again clears it.
@@ -421,6 +427,10 @@ export default function Issues() {
         <select className={cn(fieldClass, 'w-auto cursor-pointer')} value={filters.store} onChange={e => setFilter('store', e.target.value)}>
           <option value="">Store</option>
           {storeOpts.map(s => <option key={s}>{s}</option>)}
+        </select>
+        <select className={cn(fieldClass, 'w-auto cursor-pointer')} value={filters.quarter} onChange={e => setFilter('quarter', e.target.value)} title='Quarter of the audit the issue came from'>
+          <option value=''>All quarters</option>
+          {['q1', 'q2', 'q3', 'q4'].map(q => <option key={q} value={q}>{q.toUpperCase()} {year}</option>)}
         </select>
         <select className={cn(fieldClass, 'w-auto cursor-pointer')} value={assigneeFilter} onChange={e => setAssigneeFilter(e.target.value)}>
           <option value="">Assignee</option>

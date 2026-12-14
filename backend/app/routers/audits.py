@@ -8,7 +8,7 @@ from ..annexure_table import clean_data
 from ..auth import get_staff_user, require_roles
 from ..db import get_db
 from ..models import (
-    ROLE_ADMIN, ROLE_AUDIT_MANAGER, ROLE_AUDITEE, ROLE_AUDITOR, ROLE_STORE_MANAGER,
+    ROLE_ADMIN, ROLE_AUDIT_MANAGER, ROLE_AUDITEE, ROLE_AUDITOR, ROLE_CLUSTER_HEAD, ROLE_STORE_MANAGER,
     Audit, AuditResponse, AuditorAvailability, Checklist, ChecklistItem, Issue, Store, User,
 )
 from ..schemas import (
@@ -117,6 +117,15 @@ def _copy_checklist_items(db, audit):
             db.add(AuditResponse(audit_id=audit.id, question_id=it.question_id))
 
 
+def _own_store_ids(db, user):
+    """Stores a store manager runs, or the stores of a cluster head's region."""
+    if user.role == ROLE_CLUSTER_HEAD:
+        q = db.query(Store.id).filter(Store.region == user.region)
+    else:
+        q = db.query(Store.id).filter(Store.manager_id == user.id)
+    return {sid for (sid,) in q}
+
+
 @router.get("")
 def list_audits(
     status: str | None = None,
@@ -126,9 +135,8 @@ def list_audits(
     q = db.query(Audit)
     if user.role == ROLE_AUDITOR:
         q = q.filter(Audit.auditor_id == user.id)
-    elif user.role == ROLE_STORE_MANAGER:
-        store_ids = [s.id for s in db.query(Store).filter_by(manager_id=user.id)]
-        q = q.filter(Audit.store_id.in_(store_ids))
+    elif user.role in (ROLE_STORE_MANAGER, ROLE_CLUSTER_HEAD):
+        q = q.filter(Audit.store_id.in_(_own_store_ids(db, user)))
     if status:
         q = q.filter(Audit.status == status)
     # Newest bookings first, so an audit just scheduled shows at the top.
@@ -202,6 +210,8 @@ def get_audit(aid: str, db: Session = Depends(get_db), user: User = Depends(get_
     if not a:
         raise HTTPException(status_code=404, detail={"error": "not found"})
     if user.role == ROLE_AUDITOR and a.auditor_id != user.id:
+        raise HTTPException(status_code=403, detail={"error": "forbidden"})
+    if user.role in (ROLE_STORE_MANAGER, ROLE_CLUSTER_HEAD) and a.store_id not in _own_store_ids(db, user):
         raise HTTPException(status_code=403, detail={"error": "forbidden"})
     return a.to_dict(with_responses=True)
 
