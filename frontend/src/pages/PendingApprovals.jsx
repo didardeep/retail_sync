@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 
 import { api } from '@/api/client';
 import { pendingApprovals, waitingDays } from '@/lib/pendingApprovals';
-import { cn } from '@/lib/utils';
+import { ALL_QUARTERS, auditsInQuarter } from '@/lib/overviewStats';
+import { useUrlFilters } from '@/lib/useUrlFilters';
+import { cn, fieldClass } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ErrorNote, Loading } from '@/components/Loader';
@@ -17,9 +19,15 @@ export default function PendingApprovals() {
   const [audits, setAudits] = useState(null);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState('waiting');
+  // Quarter of the planned start, as on Audit Management, so the counts match there.
+  const { filters, setFilter } = useUrlFilters(['quarter']);
+  const year = new Date().getFullYear();
 
   useEffect(() => { api.audits().then(setAudits).catch(setError); }, []);
-  const groups = useMemo(() => pendingApprovals(audits || []), [audits]);
+  const groups = useMemo(
+    () => pendingApprovals(filters.quarter ? auditsInQuarter(audits || [], filters.quarter, year) : (audits || [])),
+    [audits, filters.quarter, year],
+  );
 
   if (error) return <ErrorNote error={error} />;
   if (!audits) return <Loading what="audits" />;
@@ -37,12 +45,19 @@ export default function PendingApprovals() {
         <p className="mt-0.5 text-xs text-muted-foreground">Submitted audits that need your decision. Open one to review it question by question.</p>
       </div>
 
-      <div className="mb-3 flex gap-1.5" role="group" aria-label="Pending audits">
-        {tabs.map((t) => (
-          <Button key={t.key} size="sm" variant={tab === t.key ? 'default' : 'outline'} onClick={() => setTab(t.key)}>
-            {t.label} ({t.count})
-          </Button>
-        ))}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <div className="flex gap-1.5" role="group" aria-label="Pending audits">
+          {tabs.map((t) => (
+            <Button key={t.key} size="sm" variant={tab === t.key ? 'default' : 'outline'} onClick={() => setTab(t.key)}>
+              {t.label} ({t.count})
+            </Button>
+          ))}
+        </div>
+        <select className={cn(fieldClass, 'ml-auto w-auto cursor-pointer')} value={filters.quarter || ALL_QUARTERS}
+          onChange={(e) => setFilter('quarter', e.target.value === ALL_QUARTERS ? '' : e.target.value)} aria-label="Filter by quarter">
+          <option value={ALL_QUARTERS}>All quarters</option>
+          {['q1', 'q2', 'q3', 'q4'].map((q) => <option key={q} value={q}>{q.toUpperCase()} {year}</option>)}
+        </select>
       </div>
 
       <div className="overflow-hidden rounded-[10px] border border-border bg-card">

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlarmClock, CalendarClock, CalendarDays, CheckCircle2, ClipboardList, Eye, Loader2, Pencil, Plus, UserCog, X,
+  AlarmClock, CalendarClock, CalendarDays, CheckCircle2, ClipboardList, Eye, Hourglass, Loader2, Pencil, Plus, UserCog, X,
   XCircle,
 } from 'lucide-react';
 
@@ -252,6 +252,9 @@ export default function Audit() {
   }, [rows, filters.store, filters.region, filters.auditor, filters.q, filters.quarter, startDate, endDate]);
   const counts = kpiCounts(forTiles);
   const overdueCount = forTiles.filter((r) => isOverdue(r)).length;
+  // Completed audits not yet signed off: the Pending Approval list for the same
+  // filters (that page takes the quarter too), so the two numbers agree.
+  const awaitingCount = forTiles.filter((r) => r.status === 'Completed').length;
   const statusKeys = { stage: filters.stage, status: filters.status, view: filters.view };
   const statusValue = filterStatusValue(filters);
   // With no status picked the list matches the Total tile: cancelled audits are
@@ -394,6 +397,10 @@ export default function Audit() {
           active={statusValue === 'overdue'} onClick={() => toggleStatus('overdue')} />
         <Tile icon={XCircle} tint="#f3f4f6" label="Cancelled (not in total)" value={counts.cancelled}
           active={statusValue === 'cancelled'} onClick={() => toggleStatus('cancelled')} />
+        {canEdit && (
+          <Tile icon={Hourglass} tint="#ecfdf5" label="Awaiting approval (of the completed)" value={awaitingCount}
+            onClick={() => navigate(filters.quarter ? `/approvals?quarter=${filters.quarter}` : '/approvals')} />
+        )}
       </div>
 
       {isAuditor && <ScheduledForYou rows={scheduled} openingKey={ws.openingKey} onOpen={ws.openRow} />}
