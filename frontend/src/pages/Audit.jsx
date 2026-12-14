@@ -380,7 +380,7 @@ export default function Audit() {
         <Tile icon={ClipboardList} tint="#e8eefa" label="Total Audits" value={counts.active}
           active={!statusValue && filters.auditor !== UNASSIGNED}
           onClick={() => { setPage(1); setMany({ stage: '', status: '', view: '', ...(filters.auditor === UNASSIGNED ? { auditor: '' } : {}) }); }} />
-        {canEdit && (
+        {!isAuditor && (
           <Tile icon={CalendarClock} tint="#f3f4f6" label="To be scheduled" value={counts.to_schedule}
             active={statusValue === 'to_schedule'} onClick={() => toggleStatus('to_schedule')} />
         )}

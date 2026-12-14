@@ -28,6 +28,8 @@ ANSWERS = ("Yes", "No", "NA")
 RISKS = ("None", "Low", "Medium", "High", "Critical")
 ISSUE_PRIORITIES = ("Critical", "High", "Medium", "Low")
 DEFAULT_ISSUE_DAYS = 7
+# Every audit has an end, so it can become overdue: this long after the start if none is given.
+DEFAULT_AUDIT_LENGTH = dt.timedelta(hours=8)
 CLASSIC_AUDIT_TYPE = "Checklist based Audit"
 # The audit manager sent the audit back; the auditor fixes the queried questions.
 CHANGES_REQUESTED = "Changes Requested"
@@ -243,7 +245,7 @@ def schedule_audit(
 ):
     """Scheduling checks auditor availability before assigning."""
     when = dt.datetime.fromisoformat(body.scheduled_at)
-    due = _parse_due(body.due_at, when)
+    due = _parse_due(body.due_at, when) or when + DEFAULT_AUDIT_LENGTH
     auditor_id = body.auditor_id
     store = db.get(Store, body.store_id)
     if not store:
@@ -422,6 +424,11 @@ def update_audit(
             when = when.astimezone(dt.timezone.utc).replace(tzinfo=None)
     auditor_id = (d.get("auditor_id") or None) if "auditor_id" in d else audit.auditor_id
     due = _parse_due(d.get("due_at"), when) if "due_at" in d else audit.due_at
+    # Moving the start past the end, without giving a new end, keeps the audit's length.
+    if "due_at" not in d and due and when and due < when and audit.scheduled_at:
+        due = when + (audit.due_at - audit.scheduled_at)
+    if due is None and audit.due_at is not None and when is not None:
+        due = when + DEFAULT_AUDIT_LENGTH   # the end can be moved, not removed
     _check_window(when, due)
     due_changed = _minute(due) != _minute(audit.due_at)
 

@@ -120,7 +120,12 @@ def main(dry_run=False):
     auditors = sorted(s.query(User).filter_by(role=ROLE_AUDITOR, active=True).all(), key=lambda u: u.name)
     stores = s.query(Store).order_by(Store.id).all()
     full = s.query(Checklist).filter_by(name="Full Store Audit").first()
-    items = s.query(ChecklistItem).filter_by(checklist_id=full.id).order_by(ChecklistItem.sort_order).all()
+    compact = s.query(Checklist).filter_by(name="Compact Store Audit", is_active=True).first()
+
+    def checklist_for(store):
+        """The shorter checklist where it is meant for this store type, else the full one."""
+        small = compact and store.store_type in (compact.conditions or {}).get("type", [])
+        return compact if small else full
 
     def linked(store_id, role):
         return sorted(u for (u,) in s.query(User.id).join(UserStore, UserStore.user_id == User.id)
@@ -143,8 +148,10 @@ def main(dry_run=False):
                        details=details or {}, timestamp=at))
 
     def make_audit(store, start, status, auditor_id, notes=None):
-        a = Audit(id=next_audit_id(s), store_id=store.id, checklist_id=full.id,
-                  checklist_ids=[full.id], auditor_id=auditor_id, created_by_id=manager.id,
+        checklist = checklist_for(store)
+        items = s.query(ChecklistItem).filter_by(checklist_id=checklist.id).order_by(ChecklistItem.sort_order).all()
+        a = Audit(id=next_audit_id(s), store_id=store.id, checklist_id=checklist.id,
+                  checklist_ids=[checklist.id], auditor_id=auditor_id, created_by_id=manager.id,
                   audit_type="Checklist based Audit", created_at=start - dt.timedelta(days=10),
                   scheduled_at=start, due_at=start + WINDOW, status=status, notes=notes)
         s.add(a)
@@ -265,6 +272,7 @@ def main(dry_run=False):
             continue
         nos = [r for r in sorted(a.responses, key=lambda r: r.question.code or "") if r.answer == "No"]
         store = s.get(Store, a.store_id)
+        sr_no = 0
         for k, r in enumerate(nos):
             q = r.question
             if (q.criticality or "Low") != "High":
@@ -305,14 +313,15 @@ def main(dry_run=False):
                 due_date=due, closed_at=closed_at, created_at=created_at, meta=meta,
             ))
             log(a.auditor_id, "raise_issue", "issue", f"ISS-{issue_no:03d}", created_at, {"audit": a.id})
-        for sr, r in enumerate(nos[:2], 1):
+            # One observation for each action tracking item, so the Dashboard and
+            # Action Taken Tracking count the same things.
+            sr_no += 1
             s.add(Observation(
-                audit_id=a.id, store_id=a.store_id, sr_no=sr, observation=r.question.text,
-                risk=OBS_RISK.get(r.question.criticality or "Low", "Low"),
+                audit_id=a.id, store_id=a.store_id, sr_no=sr_no, observation=q.text,
+                risk=OBS_RISK.get(q.criticality or "Low", "Low"),
                 action_plan="Correct the gap and confirm at the next audit.",
-                person_responsible=store.name,
-                target=(a.submitted_at + dt.timedelta(days=30)).strftime("%d-%b-%y"),
-                status="Closed" if a.status == "Approved" and (now - a.submitted_at).days > 30 else "Open",
+                person_responsible=store.name, target=due.strftime("%d-%b-%y"),
+                status="Closed" if status == "Closed" else "Open",
             ))
     s.flush()
 

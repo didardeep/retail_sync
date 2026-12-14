@@ -287,7 +287,7 @@ export default function ScheduleAuditModal({ open, onClose, onSaved, stores, aud
           <div className="text-[12px] text-destructive">The end is before the start.</div>
         ) : (
           <div className="text-[12px] text-muted-foreground">
-            {duration ? `Duration: ${duration}. The audit is overdue if it is not finished by the end.` : 'Without an end, the audit is overdue once its start day has passed.'}
+            {duration ? `Duration: ${duration}. The audit is overdue if it is not finished by the end.` : 'Without an end, the audit ends 8 hours after it starts.'}
           </div>
         )}
 
