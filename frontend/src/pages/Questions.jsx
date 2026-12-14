@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, CircleOff, ClipboardList, Clock, History, Pencil, Trash2 } from 'lucide-react'
 import { useToast } from '../components/Toast'
 import { api, loadSession } from '../api/client'
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import ChecklistsPanel from '@/components/audit/ChecklistsPanel'
 import Tile from '@/components/Tile'
 import { Drawer, Modal, ModalTitle, ModalActions } from '../components/Modal'
 import AnnexureBuilder from '@/components/AnnexureBuilder'
@@ -553,15 +555,31 @@ export default function Questions() {
   const [showChanges, setShowChanges] = useState(false)
   const [historyCode, setHistoryCode] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
+  // Second tab: the checklists built from the bank, one per store type (a
+  // Flagship store gets the full set, a Compact or Kiosk store a shorter one).
+  const [params, setParams] = useSearchParams()
+  const tab = isManager && params.get('tab') === 'checklists' ? 'checklists' : 'bank'
+  const pickTab = (key) => {
+    const next = new URLSearchParams(params)
+    if (key === 'bank') next.delete('tab'); else next.set('tab', key)
+    setParams(next, { replace: true })
+  }
+  const tabs = [{ key: 'bank', label: 'Question bank' }, ...(isManager ? [{ key: 'checklists', label: 'Checklists by store type' }] : [])]
 
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">Question bank</div>
-      <QuestionBank
+      <div className="flex gap-1.5" role="tablist" aria-label="Audit questions">
+        {tabs.map((t) => (
+          <Button key={t.key} size="sm" role="tab" aria-selected={tab === t.key} variant={tab === t.key ? 'default' : 'outline'} onClick={() => pickTab(t.key)}>
+            {t.label}
+          </Button>
+        ))}
+      </div>
+      {tab === 'checklists' ? <ChecklistsPanel /> : <QuestionBank
         onOpenHistory={setHistoryCode}
         onOpenChanges={isManager ? () => setShowChanges(true) : null}
         reloadKey={reloadKey}
-      />
+      />}
       {isManager && (
         <>
           <Drawer open={showChanges} onClose={() => setShowChanges(false)} className="w-[720px]">
