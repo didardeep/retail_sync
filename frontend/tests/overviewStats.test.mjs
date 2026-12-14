@@ -178,3 +178,18 @@ test('To be scheduled tile equals Audit page rows for stage=scheduled & auditor=
   assert.equal(auditStageCounts(list).to_schedule,
     filterRows(rows, { stage: 'scheduled', auditor: UNASSIGNED }).length);
 });
+
+test('auditScoreMap: store scores come only from scored audits, by planned quarter', async () => {
+  const { auditScoreMap } = await import('../src/lib/overviewStats.js');
+  const map = auditScoreMap([
+    { store_id: 'S1', score: 80, scheduled_at: '2026-10-05T10:00:00' },
+    { store_id: 'S1', score: 60, scheduled_at: '2026-11-05T10:00:00' },
+    { store_id: 'S2', score: 90, scheduled_at: '2026-04-01T10:00:00' },
+    { store_id: 'S3', score: null, scheduled_at: '2026-10-05T10:00:00' },
+  ]);
+  assert.deepEqual(map, { S1: { q4: 70 }, S2: { q2: 90 } });
+  // Two audits, one store: the store charts count one store, not two.
+  const { scored, unscored } = scoreStores([{ id: 'S1' }, { id: 'S3' }], map, 'q4');
+  assert.equal(scored.length, 1);
+  assert.deepEqual(unscored.map((s) => s.id), ['S3']);
+});

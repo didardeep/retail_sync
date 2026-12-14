@@ -22,7 +22,7 @@ import { QUARTERS } from '@/lib/storeStats';
 import { CRITERIA } from '@/lib/scoreCriteria';
 import { COLORS, SCORE_TARGET, SERIES, scoreColor } from '@/lib/chartColors';
 import {
-  ALL_QUARTERS, RISK_COLORS, averageScore, bucketScoredStores, formatAverages, auditsInQuarter,
+  ALL_QUARTERS, RISK_COLORS, auditScoreMap, averageScore, bucketScoredStores, formatAverages, auditsInQuarter,
   groupObservationsByRisk, itemsOfAudits, quarterLabel, rankScored, scoreStores,
 } from '@/lib/overviewStats';
 import {
@@ -83,13 +83,17 @@ const CRITICALITY_TONE = 'bg-red-50 text-red-700 border-red-200';
 // scores, and how the issues raised are being followed up. Everything passed
 // in is already limited to the stores in scope and the selected quarter;
 // `details` comes from /api/dashboard/audit-details and is null while loading.
-function FindingsView({ scope, stores, scoreMap, issues, observations, audits, yearAudits, details, selectedQ }) {
+function FindingsView({ scope, stores, issues, observations, audits, yearAudits, details, selectedQ }) {
   const navigate = useNavigate();
   const role = loadSession()?.user?.role;
   const words = wording(scope);
   const [drill, setDrill] = useState(null); // { title, items, link }
   const [showAllCritical, setShowAllCritical] = useState(false);
 
+  // Store scores come from the same submitted audits as the 'Audits scored' tile,
+  // so the store charts never count a store that no audit in view scored.
+  const submitted = audits.filter(isSubmitted);
+  const scoreMap = auditScoreMap(submitted);
   const { scored, unscored } = scoreStores(stores, scoreMap, selectedQ);
   const ranked = rankScored(scored);
   const qLabel = quarterLabel(selectedQ);
@@ -105,7 +109,7 @@ function FindingsView({ scope, stores, scoreMap, issues, observations, audits, y
     title: `Observations in ${qLabel} (${observations.length})`,
     items: observations.map((o) => ({ title: o.observation || '--', badges: [], sub: [o.store, o.risk && `${o.risk} risk`, o.status].filter(Boolean).join(' • ') })),
   });
-  const auditScores = audits.filter(isSubmitted).map((a) => a.score).filter((v) => typeof v === 'number');
+  const auditScores = submitted.map((a) => a.score).filter((v) => typeof v === 'number');
   const avgAudit = averageScore(auditScores);
   const tiles = [
     { label: 'Average audit score', value: avgAudit !== null ? `${avgAudit}%` : '--', icon: '🎯', tint: avgAudit !== null && avgAudit < SCORE_TARGET ? '#fde8e8' : '#ecfdf5', info: CRITERIA.avgScore, go: () => navigate(submittedLink) },
@@ -393,13 +397,10 @@ export default function Dashboard() {
       api.issues().catch(() => []),
       api.observations().catch(() => []),
       api.audits().catch(() => []),
-      api.storeScores().catch(() => []),
-    ]).then(([stores, issues, observations, audits, scores]) => {
-      const scoreMap = {};
-      for (const sc of (scores || [])) scoreMap[sc.store_id] = sc;
+    ]).then(([stores, issues, observations, audits]) => {
       setData({
         stores: stores || [], issues: issues || [],
-        observations: observations || [], audits: audits || [], scoreMap,
+        observations: observations || [], audits: audits || [],
       });
     });
   }, []);
@@ -534,7 +535,6 @@ export default function Dashboard() {
             key={`find${scope.kind}${scope.id}`}
             scope={scope}
             stores={scoped}
-            scoreMap={data.scoreMap}
             issues={quarterIssues}
             observations={quarterObservations}
             audits={quarterAudits}

@@ -3,6 +3,7 @@
 // lib/overviewStats.js, lib/executionStats.js.
 const AUDIT_SCORE = 'Audit score = weight of Yes answers ÷ weight of Yes and No answers × 100. NA answers are left out.';
 const STORE_SCORE = "Store score = average of the store's Completed and Approved audits submitted in the quarter. With none, the imported score stays.";
+const DASH_STORE_SCORE = "Store score = average score of the store's submitted (Completed) audits planned in the quarter, the same audits as the 'Audits scored' tile. A store with none is not scored here, even if it has an imported score.";
 
 export const CRITERIA = {
   risk: [
@@ -11,7 +12,7 @@ export const CRITERIA = {
     'Only observations from audits scheduled in the selected quarter are counted.',
   ],
   storeBars: [
-    STORE_SCORE,
+    DASH_STORE_SCORE,
     AUDIT_SCORE,
     'Green is 77 or above, amber is 60 to under 77, red is under 60.',
   ],
@@ -21,11 +22,11 @@ export const CRITERIA = {
   ],
   format: [
     'Format score = sum of store scores in the format ÷ number of scored stores, rounded.',
-    STORE_SCORE,
+    DASH_STORE_SCORE,
   ],
   distribution: [
     'Each scored store is counted once: above 90, 75 to 90, 60 to under 75, 40 to under 60, or under 40.',
-    STORE_SCORE,
+    DASH_STORE_SCORE,
   ],
   // ---- Audit Planning --------------------------------------------------------
   totalAudits: ['Every audit scheduled in the selected quarter (or the whole year), cancelled ones left out. Total = To be scheduled + Scheduled + In progress + Completed, the same on the Audit Management page.', 'An audit belongs to the quarter of its planned start date.'],
@@ -87,7 +88,7 @@ export const CRITERIA = {
     'The 10 questions answered No most often in submitted audits of the quarter.',
     'No rate = No answers ÷ (Yes + No answers) for that question × 100. Stores = different stores that answered No.',
   ],
-  topBottom: ['Stores ranked by store score for the selected quarter; the five highest and five lowest.', STORE_SCORE],
+  topBottom: ['Stores ranked by store score for the selected quarter; the five highest and five lowest.', DASH_STORE_SCORE],
   observationsCard: [
     'Most common observations: observation texts recorded most often, matched ignoring case and spacing.',
     'Issues raised more than once: issue titles raised two or more times.',
