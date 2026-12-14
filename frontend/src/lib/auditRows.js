@@ -64,14 +64,20 @@ export function auditRows(audits = []) {
     || a.key.localeCompare(b.key))
 }
 
-// Counts per stage, plus total and rows with nobody assigned.
+// Counts per stage, plus total and rows with nobody assigned. The tiles use the
+// same split as the dashboard's planning tiles, which always adds up:
+//   active = to_schedule + planned + in_progress + done
+// where active leaves out cancelled audits and done is completed or rejected.
 export function kpiCounts(rows) {
-  const counts = { total: rows.length, unassigned: 0 }
+  const counts = { total: rows.length, unassigned: 0, to_schedule: 0, planned: 0 }
   for (const s of STAGES) counts[s.value] = 0
   for (const r of rows) {
     counts[r.stage] = (counts[r.stage] || 0) + 1
     if (!r.auditor_id) counts.unassigned += 1
+    if (r.stage === 'scheduled') counts[r.auditor_id ? 'planned' : 'to_schedule'] += 1
   }
+  counts.active = counts.total - counts.cancelled
+  counts.done = counts.completed + counts.rejected
   return counts
 }
 

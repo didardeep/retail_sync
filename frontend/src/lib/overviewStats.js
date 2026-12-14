@@ -154,7 +154,7 @@ export function rankScored(scored = []) {
 // approved or rejected (the same rule as planStage, so tiles match the charts).
 export function auditStageCounts(audits = []) {
   const counts = {
-    total: audits.length, scheduled: 0, in_progress: 0, completed: 0, approved: 0, rejected: 0, cancelled: 0,
+    total: audits.length, scheduled: 0, in_progress: 0, completed: 0, rejected: 0, cancelled: 0,
     to_schedule: 0, planned: 0,
   }
   for (const a of audits) {
@@ -162,7 +162,7 @@ export function auditStageCounts(audits = []) {
     counts[stage] = (counts[stage] || 0) + 1
     if (stage === 'scheduled') counts[a.auditor_id ? 'planned' : 'to_schedule'] += 1
   }
-  counts.done = counts.completed + counts.approved + counts.rejected
+  counts.done = counts.completed + counts.rejected
   counts.active = counts.total - counts.cancelled
   return counts
 }
@@ -171,8 +171,8 @@ export function auditStageCounts(audits = []) {
 
 // Stages as the planning charts show them, in the order an audit moves.
 export const PLAN_STAGES = [
-  { key: 'scheduled', label: 'Planned', color: STAGE_COLORS.scheduled },
-  { key: 'in_progress', label: 'Ongoing', color: STAGE_COLORS.in_progress },
+  { key: 'scheduled', label: 'Scheduled', color: STAGE_COLORS.scheduled },
+  { key: 'in_progress', label: 'In progress', color: STAGE_COLORS.in_progress },
   { key: 'done', label: 'Completed', color: STAGE_COLORS.done },
   { key: 'cancelled', label: 'Cancelled', color: STAGE_COLORS.cancelled },
 ]
@@ -181,7 +181,7 @@ export const PLAN_STAGES = [
 // includes approved; rejected counts as completed work that was turned down).
 export function planStage(audit) {
   const stage = stageOf(audit.status || 'Planned')
-  if (stage === 'completed' || stage === 'approved' || stage === 'rejected') return 'done'
+  if (stage === 'completed' || stage === 'rejected') return 'done'
   return stage
 }
 

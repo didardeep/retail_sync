@@ -5,7 +5,7 @@
 //   /audits/:id                  (run or view one audit)
 //   /audits/:id/review           (review screen)
 //   /audits?stage&auditor&id&new=1   (/scheduling redirects here; new opens the schedule form)
-//   /issues?status&priority&store&audit&id
+//   /issues?status&priority&store&audit&kpi&id
 //   /stores?region&format&id
 //   /dashboard?store              (one store's view)
 //   /questions?tab=...
@@ -30,8 +30,8 @@ export function schedulingLink({ stage, auditor, id, open } = {}) {
   return buildLink('/audits', { stage, auditor, id, new: open ? '1' : undefined })
 }
 
-export function issuesLink({ status, priority, store, audit, id } = {}) {
-  return buildLink('/issues', { status, priority, store, audit, id })
+export function issuesLink({ status, priority, store, audit, kpi, id } = {}) {
+  return buildLink('/issues', { status, priority, store, audit, kpi, id })
 }
 
 export function storesLink({ region, format, id } = {}) {

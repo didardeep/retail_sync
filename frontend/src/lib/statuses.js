@@ -14,7 +14,6 @@ export const STAGES = [
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'completed', label: 'Completed' },
-  { value: 'approved', label: 'Approved' },
   { value: 'cancelled', label: 'Cancelled' },
   { value: 'rejected', label: 'Rejected' },
 ]
@@ -27,7 +26,9 @@ const STAGE_OF_STATUS = {
   Ongoing: 'in_progress',
   Completed: 'completed',
   'Changes Requested': 'in_progress',
-  Approved: 'approved',
+  // Approved is the audit manager's sign-off on a completed audit, not a
+  // separate stage: it stays Completed on every tile, filter and badge.
+  Approved: 'completed',
   Cancelled: 'cancelled',
   Rejected: 'rejected',
 }

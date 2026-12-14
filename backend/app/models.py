@@ -635,7 +635,9 @@ class Issue(Base):
 
     @property
     def is_overdue(self):
-        if self.status == "Closed" or not self.due_date:
+        # Resolved (fixed, waiting for the auditor) counts as done, as on the
+        # Action Taken Tracking page: a done issue is never overdue.
+        if self.status in ("Resolved", "Closed") or not self.due_date:
             return False
         return self.due_date < dt.date.today()
 
@@ -662,5 +664,6 @@ class Issue(Base):
             "due_date": self.due_date.isoformat() if self.due_date else None,
             "action_taken": self.action_taken, "evidence": self.evidence or [],
             "overdue": self.is_overdue, "meta": self.meta or {},
+            "closed_at": self.closed_at.isoformat() if self.closed_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

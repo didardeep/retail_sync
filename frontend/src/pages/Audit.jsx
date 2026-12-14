@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlarmClock, BadgeCheck, CalendarDays, CheckCircle2, ClipboardList, Eye, Loader2, Pencil, Plus, UserCog, UserX, X,
+  AlarmClock, CalendarClock, CalendarDays, CheckCircle2, ClipboardList, Eye, Loader2, Pencil, Plus, UserCog, X,
   XCircle,
 } from 'lucide-react';
 
@@ -41,7 +41,11 @@ import { useUrlFilters } from '@/lib/useUrlFilters';
 // rowMatchesStatusFilter); id opens the detail; new opens the schedule form
 // (old /scheduling links land here).
 const FILTER_KEYS = ['stage', 'status', 'view', 'store', 'region', 'quarter', 'auditor', 'q', 'id', 'new'];
-const STATUS_OPTIONS = [...STAGES, { value: 'changes_requested', label: 'Changes requested' }, { value: 'overdue', label: 'Overdue' }];
+const STATUS_OPTIONS = [
+  { value: 'to_schedule', label: 'To be scheduled' }, { value: 'planned', label: 'Scheduled' },
+  ...STAGES.filter((s) => s.value !== 'scheduled'),
+  { value: 'changes_requested', label: 'Changes requested' }, { value: 'overdue', label: 'Overdue' },
+];
 // Statuses a manager or admin may set by hand on a checklist audit (same list as the API).
 const EDIT_STATUSES = ['Planned', 'Ongoing', 'Completed', 'Approved', 'Cancelled'];
 const MANAGER_ROLES = ['AUDIT_MANAGER', 'ADMIN'];
@@ -131,7 +135,7 @@ export default function Audit() {
   const [showChecklists, setShowChecklists] = useState(false);
   const navigate = useNavigate();
   // Submitted audits open the manager's question-by-question review.
-  const canReview = (r) => canEdit && ['completed', 'approved', 'rejected'].includes(r.stage);
+  const canReview = (r) => canEdit && ['completed', 'rejected'].includes(r.stage);
   const isAuditor = me?.role === 'AUDITOR';
   const ws = useAuditorWorkspace();
   const { prepare } = ws;
@@ -235,9 +239,10 @@ export default function Audit() {
       store: filters.store,
       region: filters.region, auditor: filters.auditor, q: filters.q,
     }).filter((r) => {
+      // Quarter of the planned start, as on the dashboard, so both count the same audits.
       if (filters.quarter) {
-        const when = r.date ? new Date(r.date) : null;
-        if (!when || quarterOf(r.date) !== filters.quarter || when.getFullYear() !== new Date().getFullYear()) return false;
+        const when = r.start ? new Date(r.start) : null;
+        if (!when || quarterOf(r.start) !== filters.quarter || when.getFullYear() !== new Date().getFullYear()) return false;
       }
       if (!from && !to) return true;
       const d = r.date ? new Date(r.date) : null;
@@ -248,8 +253,11 @@ export default function Audit() {
   const counts = kpiCounts(forTiles);
   const overdueCount = forTiles.filter((r) => isOverdue(r)).length;
   const statusKeys = { stage: filters.stage, status: filters.status, view: filters.view };
-  const filtered = forTiles.filter((r) => rowMatchesStatusFilter(r, statusKeys));
   const statusValue = filterStatusValue(filters);
+  // With no status picked the list matches the Total tile: cancelled audits are
+  // left out (the Cancelled tile lists them), unless one is opened by id.
+  const filtered = forTiles.filter((r) => rowMatchesStatusFilter(r, statusKeys)
+    && (statusValue || filters.id || r.stage !== 'cancelled'));
   const chipLabel = statusChipLabel(filters);
 
   const pages = Math.ceil(filtered.length / PER_PAGE);
@@ -268,7 +276,8 @@ export default function Audit() {
 
   function setStatus(value) {
     setPage(1);
-    setMany({ stage: value, status: '', view: '' });
+    // Through `status`, which knows the tile values (to_schedule, planned, completed incl. rejected).
+    setMany({ stage: '', status: value, view: '' });
   }
 
   function toggleStatus(value) {
@@ -363,27 +372,28 @@ export default function Audit() {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile icon={ClipboardList} tint="#e8eefa" label="Total Audits" value={counts.total}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        {/* Same tiles as the dashboard: Total = To be scheduled + Scheduled + In progress + Completed. */}
+        <Tile icon={ClipboardList} tint="#e8eefa" label="Total Audits" value={counts.active}
           active={!statusValue && filters.auditor !== UNASSIGNED}
           onClick={() => { setPage(1); setMany({ stage: '', status: '', view: '', ...(filters.auditor === UNASSIGNED ? { auditor: '' } : {}) }); }} />
-        <Tile icon={CalendarDays} tint="#e8eefa" label="Scheduled" value={counts.scheduled}
-          active={statusValue === 'scheduled'} onClick={() => toggleStatus('scheduled')} />
+        {canEdit && (
+          <Tile icon={CalendarClock} tint="#f3f4f6" label="To be scheduled" value={counts.to_schedule}
+            active={statusValue === 'to_schedule'} onClick={() => toggleStatus('to_schedule')} />
+        )}
+        <Tile icon={CalendarDays} tint="#e8eefa" label="Scheduled" value={counts.planned}
+          active={statusValue === 'planned'} onClick={() => toggleStatus('planned')} />
         <Tile icon={Loader2} tint="#fffbeb" label="In progress" value={counts.in_progress}
           active={statusValue === 'in_progress'} onClick={() => toggleStatus('in_progress')} />
-        <Tile icon={CheckCircle2} tint="#ecfdf5" label="Completed" value={counts.completed}
+        <Tile icon={CheckCircle2} tint="#ecfdf5" label="Completed" value={counts.done}
           active={statusValue === 'completed'} onClick={() => toggleStatus('completed')} />
-        <Tile icon={BadgeCheck} tint="#ecfdf5" label="Approved" value={counts.approved}
-          active={statusValue === 'approved'} onClick={() => toggleStatus('approved')} />
-        <Tile icon={XCircle} tint="#f3f4f6" label="Cancelled" value={counts.cancelled}
-          active={statusValue === 'cancelled'} onClick={() => toggleStatus('cancelled')} />
-        <Tile icon={AlarmClock} tint="#fde8e8" label="Overdue" value={overdueCount}
+      </div>
+      {/* Not part of the total: overdue overlaps the open audits, cancelled ones are left out. */}
+      <div className="-mt-2 mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Tile icon={AlarmClock} tint="#fde8e8" label="Overdue (of the open audits)" value={overdueCount}
           active={statusValue === 'overdue'} onClick={() => toggleStatus('overdue')} />
-        {canEdit && (
-          <Tile icon={UserX} tint="#f3f4f6" label="Unassigned" value={counts.unassigned}
-            active={filters.auditor === UNASSIGNED}
-            onClick={() => applyFilter('auditor', filters.auditor === UNASSIGNED ? '' : UNASSIGNED)} />
-        )}
+        <Tile icon={XCircle} tint="#f3f4f6" label="Cancelled (not in total)" value={counts.cancelled}
+          active={statusValue === 'cancelled'} onClick={() => toggleStatus('cancelled')} />
       </div>
 
       {isAuditor && <ScheduledForYou rows={scheduled} openingKey={ws.openingKey} onOpen={ws.openRow} />}
@@ -513,8 +523,15 @@ export default function Audit() {
                   <TableCell><DateCell iso={s.scheduled_on} /></TableCell>
                   <TableCell><DateCell iso={s.start} /></TableCell>
                   <TableCell>
-                    <DateCell iso={s.due_at} className={overdue ? 'text-destructive' : undefined} />
-                    {duration && <div className="text-[11px] text-muted-foreground">{duration}</div>}
+                    {overdue && s.stage === 'scheduled' ? (
+                      // Never started, so there is no end to show; the status says it is overdue.
+                      <span className="text-[11.5px] text-muted-foreground">Not started</span>
+                    ) : (
+                      <>
+                        <DateCell iso={s.due_at} className={overdue ? 'text-destructive' : undefined} />
+                        {duration && <div className="text-[11px] text-muted-foreground">{duration}</div>}
+                      </>
+                    )}
                   </TableCell>
                   {!isAuditor && (
                     <TableCell>
@@ -544,7 +561,7 @@ export default function Audit() {
                       ) : (
                         !canReview(s) && <button className={iconBtn} onClick={() => setFilter('id', s.id)} title="View" aria-label="View"><Eye className="size-3.5" /></button>
                       )}
-                      {canReview(s) && <Button size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => navigate(`/audits/${s.id}/approve`)}>{s.stage === 'completed' ? 'Review' : 'View review'}</Button>}
+                      {canReview(s) && <Button size="sm" className="h-7 px-2.5 text-[11px]" onClick={() => navigate(`/audits/${s.id}/approve`)}>{s.status === 'Completed' ? 'Review' : 'View review'}</Button>}
                       {canChange(s) && <button className={iconBtn} onClick={() => openEdit(s)} title="Reschedule or edit" aria-label="Reschedule or edit"><Pencil className="size-3.5" /></button>}
                       {canReassign(s) && <button className={iconBtn} onClick={() => setReassign({ row: s, auditor_id: '', reason: '' })} title="Reassign auditor" aria-label="Reassign auditor"><UserCog className="size-3.5" /></button>}
                       {canChange(s) && <button className={iconBtn} onClick={() => cancelRow(s)} title="Cancel audit" aria-label="Cancel audit"><XCircle className="size-3.5 text-destructive" /></button>}

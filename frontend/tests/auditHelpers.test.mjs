@@ -19,7 +19,7 @@ test('normalizeStatus maps raw statuses onto stages', () => {
   assert.equal(normalizeStatus('Planned'), 'scheduled');
   assert.equal(normalizeStatus('Ongoing'), 'in_progress');
   assert.equal(normalizeStatus('Completed'), 'completed');
-  assert.equal(normalizeStatus('approved'), 'approved');
+  assert.equal(normalizeStatus('approved'), 'completed'); // old links: Approved is Completed now
   assert.equal(normalizeStatus(''), '');
   assert.equal(statusMatches({ stage: 'in_progress' }, 'Ongoing'), true);
   assert.equal(statusMatches({ stage: 'completed' }, 'Ongoing'), false);
@@ -32,19 +32,20 @@ test('dashboard stage keys and overdue filter the same rows the dashboard counts
     { stage: 'scheduled', date: '2031-05-10T10:00:00' },
     { stage: 'scheduled', date: '2031-05-20T10:00:00' },
     { stage: 'in_progress', date: '2031-05-01T10:00:00' },
-    { stage: 'completed' }, { stage: 'approved' }, { stage: 'cancelled' },
+    { stage: 'completed' }, { stage: 'rejected' }, { stage: 'cancelled' },
   ];
   const count = (status) => rows.filter((r) => statusMatches(r, status, now)).length;
   assert.equal(count('scheduled'), 2);
   assert.equal(count('overdue'), 1);
   assert.equal(count('in_progress'), 1);
   assert.equal(count('completed'), 2);
-  assert.equal(count('approved'), 1);
+  assert.equal(count('approved'), 2); // old ?status=approved links open Completed
+  assert.equal(count('active'), 5);
   assert.equal(count('cancelled'), 1);
   assert.equal(count(''), 6);
   assert.equal(normalizeStatus('overdue'), 'overdue');
   assert.equal(statusFilterLabel('overdue'), 'Overdue');
-  assert.equal(statusFilterLabel('completed'), 'Submitted');
+  assert.equal(statusFilterLabel('completed'), 'Completed');
   assert.equal(statusFilterLabel('Ongoing'), 'In progress');
   assert.equal(statusFilterLabel(''), '');
 });
@@ -118,7 +119,7 @@ test('merged Audit page: stage, status and view all filter, and the chip names t
     { stage: 'scheduled', date: null },
     { stage: 'in_progress' },
     { stage: 'completed' },
-    { stage: 'approved' },
+    { stage: 'rejected' },
     { stage: 'cancelled' },
   ];
   const count = (f) => rows.filter((r) => rowMatchesStatusFilter(r, f, now)).length;
@@ -126,7 +127,7 @@ test('merged Audit page: stage, status and view all filter, and the chip names t
   assert.equal(count({ stage: 'scheduled' }), 2);
   assert.equal(count({ stage: 'overdue' }), 1);
   assert.equal(count({ stage: 'completed' }), 1);        // exact stage (manager tiles)
-  assert.equal(count({ status: 'completed' }), 2);       // includes approved (auditor dashboard)
+  assert.equal(count({ status: 'completed' }), 2);       // includes rejected, as the dashboard's Completed
   assert.equal(count({ status: 'Planned' }), 2);
   assert.equal(count({ status: 'Ongoing' }), 1);
   assert.equal(count({ status: 'overdue' }), 1);
@@ -136,7 +137,7 @@ test('merged Audit page: stage, status and view all filter, and the chip names t
 
   assert.equal(statusChipLabel({}), '');
   assert.equal(statusChipLabel({ status: 'Planned' }), 'Scheduled');
-  assert.equal(statusChipLabel({ status: 'completed' }), 'Submitted');
+  assert.equal(statusChipLabel({ status: 'completed' }), 'Completed');
   assert.equal(statusChipLabel({ stage: 'completed' }), 'Completed');
   assert.equal(statusChipLabel({ stage: 'overdue' }), 'Overdue');
   assert.equal(statusChipLabel({ view: 'assigned' }), 'Scheduled');

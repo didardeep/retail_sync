@@ -10,7 +10,7 @@ test('stageOf maps every status', () => {
   assert.equal(stageOf('Planned'), 'scheduled');
   assert.equal(stageOf('Ongoing'), 'in_progress');
   assert.equal(stageOf('Completed'), 'completed');
-  assert.equal(stageOf('Approved'), 'approved');
+  assert.equal(stageOf('Approved'), 'completed');
   assert.equal(stageOf('Cancelled'), 'cancelled');
 });
 

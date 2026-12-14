@@ -18,11 +18,10 @@ export const STAGE_SLICES = [
   { key: 'scheduled', label: 'Scheduled', color: '#00338D' },
   { key: 'in_progress', label: 'In progress', color: '#f59e0b' },
   { key: 'completed', label: 'Completed', color: '#0e9f6e' },
-  { key: 'approved', label: 'Approved', color: '#06b6d4' },
   { key: 'cancelled', label: 'Cancelled', color: '#9ca3af' },
 ]
 
-const isDone = (r) => r.stage === 'completed' || r.stage === 'approved'
+const isDone = (r) => r.stage === 'completed'
 
 function ms(iso) {
   const t = iso ? new Date(iso).getTime() : NaN
