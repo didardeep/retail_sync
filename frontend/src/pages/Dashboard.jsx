@@ -182,11 +182,13 @@ function FindingsView({ scope, stores, issues, observations, audits, yearAudits,
 
   // Issues: are the findings being fixed?
   const iss = issueSummary(issues);
+  // The tiles count the quarter's issues, so their links open that quarter.
+  const issueQ = selectedQ === ALL_QUARTERS ? undefined : selectedQ;
   const issueTiles = [
-    { label: 'Open issues', value: iss.open, icon: '⚠️', tint: '#fffbeb', info: CRITERIA.openIssues, go: issuesLink({}) },
-    { label: 'Overdue issues', value: iss.overdue, icon: '🚨', tint: '#fde8e8', info: CRITERIA.overdueIssues, go: issuesLink({ kpi: 'overdue' }) },
-    { label: 'Closed issues', value: iss.closed, icon: '✅', tint: '#ecfdf5', info: CRITERIA.closedIssues, go: issuesLink({ kpi: 'completed' }) },
-    { label: 'Avg days to close', value: iss.avgDaysToClose ?? '--', icon: '📅', tint: '#f3f4f6', info: CRITERIA.daysToClose, go: issuesLink({ kpi: 'completed' }) },
+    { label: 'Open issues', value: iss.open, icon: '⚠️', tint: '#fffbeb', info: CRITERIA.openIssues, go: issuesLink({ quarter: issueQ }) },
+    { label: 'Overdue issues', value: iss.overdue, icon: '🚨', tint: '#fde8e8', info: CRITERIA.overdueIssues, go: issuesLink({ kpi: 'overdue', quarter: issueQ }) },
+    { label: 'Closed issues', value: iss.closed, icon: '✅', tint: '#ecfdf5', info: CRITERIA.closedIssues, go: issuesLink({ kpi: 'completed', quarter: issueQ }) },
+    { label: 'Avg days to close', value: iss.avgDaysToClose ?? '--', icon: '📅', tint: '#f3f4f6', info: CRITERIA.daysToClose, go: issuesLink({ kpi: 'completed', quarter: issueQ }) },
   ];
   const overdueStores = overdueIssuesByStore(issues);
   const recentIssues = issues.slice(0, 5);

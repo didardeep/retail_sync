@@ -193,3 +193,16 @@ test('auditScoreMap: store scores come only from scored audits, by planned quart
   assert.equal(scored.length, 1);
   assert.deepEqual(unscored.map((s) => s.id), ['S3']);
 });
+
+test('issueInQuarter: an issue sits in the quarter of its audit, a manual one by its raise day', async () => {
+  const { issueInQuarter, ALL_QUARTERS } = await import('../src/lib/overviewStats.js');
+  const fromAudit = { audit_id: 'AUD-1', audit_planned_at: '2026-11-03T10:00:00', created_at: '2027-01-02T10:00:00' };
+  assert.equal(issueInQuarter(fromAudit, 'q4', 2026), true);
+  assert.equal(issueInQuarter(fromAudit, 'q1', 2026), false);
+  assert.equal(issueInQuarter(fromAudit, 'q4', 2025), false);
+  const manual = { audit_id: null, created_at: '2026-05-10T10:00:00' };
+  assert.equal(issueInQuarter(manual, 'q2', 2026), true);
+  // An audit issue whose audit date is unknown is not guessed into a quarter.
+  assert.equal(issueInQuarter({ audit_id: 'AUD-2', created_at: '2026-05-10T10:00:00' }, 'q2', 2026), false);
+  assert.equal(issueInQuarter(fromAudit, ALL_QUARTERS, 2026), true);
+});

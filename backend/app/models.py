@@ -655,6 +655,9 @@ class Issue(Base):
             "response_evidence": (r.evidence or []) if r else [],
             "audit_date": (a.submitted_at or a.scheduled_at).isoformat()
                           if a and (a.submitted_at or a.scheduled_at) else None,
+            # Planned start of the audit: the issue sits in that audit's quarter,
+            # as on the Dashboard.
+            "audit_planned_at": a.scheduled_at.isoformat() if a and a.scheduled_at else None,
             "raised_by": self.raised_by.name if self.raised_by else None,
             "title": self.title, "description": self.description,
             "process": self.process, "sub_process": self.sub_process,

@@ -53,6 +53,17 @@ export function itemsOfAudits(items = [], audits = []) {
   return items.filter((it) => ids.has(it.audit_id))
 }
 
+// Whether an issue belongs to `quarter` of `year`. Like observations on the
+// Dashboard, it sits in the quarter of its audit's planned start, so the
+// counts match there. An issue raised by hand, with no audit, goes by the day
+// it was raised.
+export function issueInQuarter(issue, quarter, year) {
+  if (quarter === ALL_QUARTERS || !quarter) return true
+  const when = issue?.audit_planned_at || (issue?.audit_id ? null : issue?.created_at)
+  if (!when) return false
+  return quarterOf(when) === quarter && new Date(when).getFullYear() === year
+}
+
 // Store scores built from audits, in the shape of the imported store scores
 // ({ [store_id]: { q1, q2, q3, q4 } }) so scoreFor reads either. A store's
 // score in a quarter is the average of its audits scheduled in that quarter

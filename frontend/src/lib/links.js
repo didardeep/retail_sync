@@ -30,8 +30,8 @@ export function schedulingLink({ stage, auditor, id, open } = {}) {
   return buildLink('/audits', { stage, auditor, id, new: open ? '1' : undefined })
 }
 
-export function issuesLink({ status, priority, store, audit, kpi, id } = {}) {
-  return buildLink('/issues', { status, priority, store, audit, kpi, id })
+export function issuesLink({ status, priority, store, audit, kpi, id, quarter } = {}) {
+  return buildLink('/issues', { status, priority, store, audit, kpi, id, quarter })
 }
 
 export function storesLink({ region, format, id } = {}) {
