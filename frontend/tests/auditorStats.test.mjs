@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   auditOptions, auditorKpis, finishList, monthlyScheduledVsCompleted, monthlyScoreTrend,
-  nextUp, progressPercent, statusBreakdown, storeLatestScores,
+  myAuditScores, nextUp, progressPercent, statusBreakdown, storeLatestScores,
   recentSubmitted, storeSummaries,
 } from '../src/lib/auditorStats.js';
 import { auditRows } from '../src/lib/auditRows.js';
@@ -189,3 +189,15 @@ test('a returned audit counts as changes requested, not in progress', () => {
   assert.equal(k.changes, 1)
   assert.equal(k.in_progress, 1)
 })
+
+test('myAuditScores lists each scored audit, latest N, oldest first', () => {
+  const rows = [
+    { id: 'A1', stage: 'completed', store: 'Alpha', percent: 60, submitted_at: '2031-04-01T10:00:00' },
+    { id: 'A2', stage: 'completed', store: 'Alpha', percent: 85, submitted_at: '2031-05-01T10:00:00' },
+    { id: 'A3', stage: 'completed', store: 'Beta', percent: 90, submitted_at: '2031-03-01T10:00:00' },
+    { id: 'A4', stage: 'scheduled', store: 'Gamma', percent: null },
+    { id: 'A5', stage: 'completed', store: 'Delta', percent: null },
+  ];
+  assert.deepEqual(myAuditScores(rows).map((a) => [a.id, a.percent]), [['A3', 90], ['A1', 60], ['A2', 85]]);
+  assert.deepEqual(myAuditScores(rows, 2).map((a) => a.id), ['A1', 'A2']);
+});

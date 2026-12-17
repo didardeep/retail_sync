@@ -251,3 +251,18 @@ export function storeLatestScores(rows) {
     }))
     .sort((a, b) => b.percent - a.percent || a.store.localeCompare(b.store))
 }
+
+// The auditor's own latest scored audits (completed, with a percent), oldest
+// first so a chart reads left to right in time. One entry per audit.
+export function myAuditScores(rows, limit = 8) {
+  const when = (r) => ms(r.submitted_at) ?? ms(r.date) ?? -Infinity
+  return rows
+    .filter((r) => isDone(r) && typeof r.percent === 'number')
+    .sort((a, b) => when(b) - when(a))
+    .slice(0, limit)
+    .reverse()
+    .map((r) => ({
+      id: r.id, store: r.store || 'Store', percent: r.percent,
+      date: r.submitted_at || r.date || null,
+    }))
+}

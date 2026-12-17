@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { auditRows, formatDate, isOverdue, scoreLabel } from '@/lib/auditRows';
 import {
   auditorKpis, finishList, monthlyScheduledVsCompleted, monthlyScoreTrend, nextUp,
-  progressPercent, recentSubmitted, statusBreakdown, storeLatestScores,
+  myAuditScores, progressPercent, recentSubmitted, statusBreakdown,
 } from '@/lib/auditorStats';
 import { auditsLink } from '@/lib/links';
 
@@ -24,7 +24,7 @@ function whenText(iso) {
   });
 }
 
-const MAX_STORE_BARS = 8;
+const MAX_AUDIT_BARS = 8;
 
 // Writes each point's value above it (the trend line has no data-label plugin).
 const valueLabels = {
@@ -116,7 +116,7 @@ export default function AuditorDashboard() {
   const slices = useMemo(() => statusBreakdown(data.rows, now), [data.rows, now]);
   const trend = useMemo(() => monthlyScoreTrend(data.rows, now, 6), [data.rows, now]);
   const monthly = useMemo(() => monthlyScheduledVsCompleted(data.rows, now, 6), [data.rows, now]);
-  const storeScores = useMemo(() => storeLatestScores(data.rows), [data.rows]);
+  const auditScores = useMemo(() => myAuditScores(data.rows, MAX_AUDIT_BARS), [data.rows]);
 
   const open = (row) => navigate(`/audits/${encodeURIComponent(row.id)}`);
 
@@ -166,15 +166,14 @@ export default function AuditorDashboard() {
     ],
   };
 
-  const storeBars = storeScores.slice(0, MAX_STORE_BARS);
-  const storeData = {
-    labels: storeBars.map((st) => truncate(st.store, 16)),
-    datasets: [{ data: storeBars.map((st) => st.percent), backgroundColor: bandColors(storeBars.map((st) => st.percent)), borderRadius: 4 }],
+  // One bar per audit the auditor scored; a click opens that audit.
+  const auditData = {
+    labels: auditScores.map((a) => [truncate(a.store, 14), formatDate(a.date)]),
+    datasets: [{ data: auditScores.map((a) => a.percent), backgroundColor: bandColors(auditScores.map((a) => a.percent)), borderRadius: 4 }],
   };
-  const storeOpts = clickableBar({
-    horizontal: true,
+  const auditOpts = clickableBar({
     percentAxis: true,
-    onPick: (i) => navigate(auditsLink({ store: storeBars[i].store_id })),
+    onPick: (i) => navigate(`/audits/${encodeURIComponent(auditScores[i].id)}`),
   });
 
   const monthYear = now.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -239,10 +238,10 @@ export default function AuditorDashboard() {
         </div>
         <div className="rounded-[10px] border border-border bg-card p-4">
           <div className="mb-3 text-[13px] font-semibold text-foreground">
-            My stores<span className="ml-2 text-[11px] font-normal text-muted-foreground">Latest score, {storeBars.length} of {storeScores.length} stores</span>
+            My audits<span className="ml-2 text-[11px] font-normal text-muted-foreground">Score of your last {auditScores.length} scored {auditScores.length === 1 ? 'audit' : 'audits'}</span>
           </div>
-          {storeBars.length ? (
-            <div className="relative h-[190px] w-full"><Bar data={storeData} options={storeOpts} /></div>
+          {auditScores.length ? (
+            <div className="relative h-[190px] w-full"><Bar data={auditData} options={auditOpts} /></div>
           ) : <ChartEmpty>No submitted audits yet</ChartEmpty>}
         </div>
       </div>
