@@ -51,7 +51,7 @@ Two kinds of audit exist side by side:
 | Store Audit Scores (`/scores`) | Quarterly store scores | Admin, Audit Manager | Real |
 | Action Taken Tracking (`/issues`) | Issues from audits through to resolution | Admin, Audit Manager, Store Manager | Reads real; most edits not saved |
 | Store Management (`/stores`) | Store master list | Admin, Audit Manager | Reads real; add/delete not saved |
-| My Store (`/my-store`) | A store manager's own store (admin and manager use the Dashboard store selector) | Store Manager | Real |
+| My Audits (`/my-store`) | Audit charts for a store manager's own store (admin and manager use the Dashboard store selector) | Store Manager | Real |
 | Email Communications (`/email`) | Mailbox | nobody yet | All sample |
 | Audit Log (`/audit-log`) | Who did what | Admin, Audit Manager | Real |
 | User Management (`/user-management`) | Create and manage accounts | Admin only | Real |
@@ -140,8 +140,8 @@ Built to let an auditor answer Yes/No/Partial/NA and submit, but the route is mo
 
 ## 5. My store (store manager)
 
-### My Store (`/my-store`)
-- **Purpose.** The store manager's own dashboard (the same store view as Dashboard and Analytics with a store picked): quarter score with a Q1-Q4 selector, score trend with the 90% benchmark, open issues by priority (donut), audit results over time (bars), audits by status (donut), recent audits and open issues. Both kinds of audit are included; every tile and chart opens a list with the same count.
+### My Audits (`/my-store`)
+- **Purpose.** Audit charts for the store manager's own store (the audit part of the Dashboard and Analytics store view): quarter score with a Q1-Q4 selector, audits completed and scheduled / in progress tiles, score trend with the 90% benchmark, audit results over time (bars), audits by status (donut) and recent audits. Issues and observations are left out; store managers follow those on Action Taken Tracking. Every tile and chart opens a list with the same count.
 - **Do.** Click Q1-Q4 only.
 - **Limits.** Store managers only: the page always shows their own store and has no store picker. Admin and Audit Manager no longer get this page in the sidebar; they pick a store on Dashboard and Analytics instead, and a visit to `/my-store` (with or without `?store=`) redirects them to `/dashboard` (keeping `?store`).
 
@@ -155,7 +155,7 @@ Built to let an auditor answer Yes/No/Partial/NA and submit, but the route is mo
 Read-only table of the latest 500 actions (when, who, action, record). Real. Records audit scheduling, approvals, SOP schedule/submit/publish, store and user changes, uploads, issue status changes; not logins or most edits. No search or filter. **Who:** Admin, Audit Manager. **Use case:** "who published the new Cash tool version?"
 
 ### User Management (`/user-management`)
-Create and edit accounts (name, email, password, designation, region, role, assigned store for store managers), filter by role, activate/deactivate (a deactivated user is blocked at once). Real, logged. **Who:** admin only. Limits: role cannot be changed after creation; assigned store cannot be cleared; no password length check; an admin can deactivate themselves; the audit manager sees the page but gets an error.
+Create and edit accounts (name, email, password, designation, region, role, assigned store for store managers), filter by role, activate/deactivate (a deactivated user is blocked at once). A **Store Manager Assignments** list at the top shows every store manager with the store they run and lets the admin change or clear it in place. A store has one store manager and a store manager runs one store, so stores someone else runs cannot be picked. Real, logged. **Who:** admin only. Limits: role cannot be changed after creation; assigned store can be cleared only from the Store Manager Assignments list; no password length check; an admin can deactivate themselves; the audit manager sees the page but gets an error.
 
 ### Email Communications (`/email`)
 A mailbox layout with eight hard-coded June messages. **No backend:** Send, Schedule, Save draft only update the screen; nothing is sent or stored; messages cannot be opened. Describe it as a prototype.

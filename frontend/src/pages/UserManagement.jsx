@@ -133,6 +133,27 @@ export default function UserManagement() {
     }
   }
 
+  // Store manager → store assignments. A store has one manager and a manager
+  // runs one store, so a store someone else runs can't be picked.
+  const storeManagers = users
+    .filter(u => u.role === 'STORE_MANAGER')
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const unassignedStores = stores.filter(s => !s.manager_id);
+  const [assigning, setAssigning] = useState(null);   // user id being saved
+
+  async function assignStore(u, storeId) {
+    setAssigning(u.id);
+    try {
+      await api.updateUser(u.id, { store_id: storeId || null });
+      showToast(storeId ? `${u.name} assigned to ${stores.find(s => s.id === storeId)?.name || storeId}` : `${u.name} unassigned`);
+      await load();
+    } catch (e) {
+      showToast(e.message, 'error');
+    } finally {
+      setAssigning(null);
+    }
+  }
+
   const FILTERS = [
     { key: 'ALL',           label: 'All' },
     { key: 'AUDIT_MANAGER', label: 'Audit Manager' },
@@ -157,6 +178,76 @@ export default function UserManagement() {
             <div className="text-[11px] text-muted-foreground mt-0.5">{c.label}</div>
           </div>
         ))}
+      </div>
+
+      {/* Store manager assignments */}
+      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div>
+            <div className="text-[13px] font-semibold text-foreground">Store Manager Assignments</div>
+            <div className="text-[11px] text-muted-foreground">
+              Each store manager runs one store, and each store has one store manager. They see only that store.
+            </div>
+          </div>
+          <div className="flex gap-2 text-[11px]">
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700">
+              {storeManagers.filter(u => u.store_id).length} assigned
+            </span>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-700">
+              {storeManagers.filter(u => !u.store_id).length} without a store
+            </span>
+            <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-foreground">
+              {unassignedStores.length} stores without a manager
+            </span>
+          </div>
+        </div>
+        <table className="w-full text-[12.5px]">
+          <thead>
+            <tr className="border-b border-border bg-muted/30">
+              {['Store Manager', 'Username', 'Assigned Store', 'Status'].map(h => (
+                <th key={h} className="px-4 py-2.5 text-left font-semibold text-muted-foreground">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={4} className="py-6 text-center text-muted-foreground">Loading…</td></tr>
+            ) : storeManagers.length === 0 ? (
+              <tr><td colSpan={4} className="py-6 text-center text-muted-foreground">No store managers yet. Add one with Add User.</td></tr>
+            ) : storeManagers.map(u => (
+              <tr key={u.id} className="border-b border-border last:border-0 hover:bg-muted/20">
+                <td className="px-4 py-2 font-medium text-foreground">{u.name}</td>
+                <td className="px-4 py-2 text-muted-foreground">{u.email}</td>
+                <td className="px-4 py-2">
+                  <select
+                    aria-label={`Store for ${u.name}`}
+                    value={u.store_id || ''}
+                    disabled={assigning === u.id}
+                    onChange={e => assignStore(u, e.target.value)}
+                    className={`w-full max-w-xs rounded-lg border bg-background px-2.5 py-1.5 text-[12.5px] outline-none focus:border-primary disabled:opacity-50 ${
+                      u.store_id ? 'border-border text-foreground' : 'border-amber-300 text-amber-700'
+                    }`}
+                  >
+                    <option value="">— No store —</option>
+                    {stores.map(s => {
+                      const takenBy = s.manager_id && s.manager_id !== u.id ? s.manager : null;
+                      return (
+                        <option key={s.id} value={s.id} disabled={!!takenBy}>
+                          {s.name}{s.city ? ` (${s.city})` : ''}{takenBy ? ` (managed by ${takenBy})` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </td>
+                <td className="px-4 py-2">
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${u.active ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'}`}>
+                    {u.active ? 'Active' : 'Inactive'}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {/* Toolbar */}
@@ -296,9 +387,15 @@ export default function UserManagement() {
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-[12.5px] text-foreground outline-none focus:border-primary"
                   >
                     <option value="">— No store —</option>
-                    {stores.map(s => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.city})</option>
-                    ))}
+                    {/* One manager per store, one store per manager: a store someone else runs can't be picked. */}
+                    {stores.map(s => {
+                      const takenBy = s.manager_id && s.manager_id !== editUser?.id ? s.manager : null;
+                      return (
+                        <option key={s.id} value={s.id} disabled={!!takenBy}>
+                          {s.name} ({s.city}){takenBy ? ` (managed by ${takenBy})` : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
               )}

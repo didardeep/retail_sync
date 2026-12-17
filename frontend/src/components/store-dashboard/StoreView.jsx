@@ -91,10 +91,12 @@ function DonutCard({ title, note, slices, total, empty, cutout = '62%', onPick }
 }
 
 // The store content shared by the Dashboard (admin / manager, ?store=<id>) and
-// My Store (store manager). It loads its own data and filters it to `store`.
+// My Audits (store manager). It loads its own data and filters it to `store`.
 // With a `quarter` the caller owns the quarter buttons (the Dashboard header);
-// without one the view shows its own.
-export function StoreView({ store, role, quarter: controlledQuarter }) {
+// without one the view shows its own. variant="audits" keeps only the audit
+// tiles and charts (My Audits); issues and observations have their own pages.
+export function StoreView({ store, role, quarter: controlledQuarter, variant = 'store' }) {
+  const auditsOnly = variant === 'audits';
   const navigate = useNavigate();
   const canOpenAudits = canAccess(role, 'audits');
   const [state, setState] = useState({ status: 'loading', error: null });
@@ -233,7 +235,7 @@ export function StoreView({ store, role, quarter: controlledQuarter }) {
         </div>
       )}
 
-      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className={cn('mb-3 grid grid-cols-2 gap-3', auditsOnly ? 'md:grid-cols-3' : 'md:grid-cols-5')}>
         <Tile
           icon={ClipboardCheck}
           tint="#e8eefa"
@@ -255,6 +257,7 @@ export function StoreView({ store, role, quarter: controlledQuarter }) {
           value={kpis.active.length}
           onClick={() => showAudits('Scheduled and in progress audits', kpis.active)}
         />
+        {!auditsOnly && <>
         <Tile
           icon={Clock}
           tint="#feecdc"
@@ -269,22 +272,23 @@ export function StoreView({ store, role, quarter: controlledQuarter }) {
           value={kpis.overdue.length}
           onClick={() => showIssues('Overdue issues', kpis.overdue)}
         />
+        </>}
       </div>
 
-      <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-[2fr_1fr]">
+      <div className={cn('mb-3 grid grid-cols-1 gap-3', !auditsOnly && 'lg:grid-cols-[2fr_1fr]')}>
         <Card title={words.trend} note={`Benchmark: ${BENCHMARK}%`}>
           {hasTrend ? (
             <div className="relative h-[190px] w-full"><Line data={trendData} options={trendOpts} /></div>
           ) : <ChartEmpty>No quarterly score is stored for this store yet</ChartEmpty>}
         </Card>
-        <DonutCard
+        {!auditsOnly && <DonutCard
           title={words.risk}
           note={`${data.observations.length} total`}
           slices={riskSlices}
           total={data.observations.length}
           empty="No observations yet"
           onPick={openRisk}
-        />
+        />}
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-[2fr_1fr]">
@@ -312,7 +316,7 @@ export function StoreView({ store, role, quarter: controlledQuarter }) {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className={cn('grid grid-cols-1 gap-3', !auditsOnly && 'lg:grid-cols-2')}>
         <Card
           title="Recent audits"
           action={canOpenAudits && rows.length > RECENT_LIMIT ? (
@@ -346,7 +350,7 @@ export function StoreView({ store, role, quarter: controlledQuarter }) {
           )}
         </Card>
 
-        <Card
+        {!auditsOnly && <Card
           title={words.issues}
           note={open.length ? `${open.length} open` : null}
           action={open.length > 0 ? (
@@ -369,12 +373,14 @@ export function StoreView({ store, role, quarter: controlledQuarter }) {
               ))}
             </div>
           )}
-        </Card>
+        </Card>}
       </div>
 
-      <div className="mt-3">
-        <ObservationsCard scope={{ kind: 'store', id: store.id }} observations={data.observations} issues={issues} />
-      </div>
+      {!auditsOnly && (
+        <div className="mt-3">
+          <ObservationsCard scope={{ kind: 'store', id: store.id }} observations={data.observations} issues={issues} />
+        </div>
+      )}
 
       <DrillDrawer
         open={drill !== null}

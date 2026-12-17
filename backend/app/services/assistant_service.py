@@ -32,7 +32,8 @@ IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 # Row-level scoping helpers
 # ---------------------------------------------------------------------------
 def _sm_store_ids(db: Session, user) -> list:
-    return [r[0] for r in db.query(Store.id).filter(Store.manager_id == user.id).all()]
+    from . import managed_store_ids
+    return managed_store_ids(db, user)
 
 
 def _scope_audits_q(q, db: Session, user):

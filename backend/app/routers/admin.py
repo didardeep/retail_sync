@@ -95,6 +95,11 @@ def create_user(
         store = db.get(Store, body.store_id)
         if not store:
             raise HTTPException(status_code=404, detail={"error": "store not found"})
+        if store.manager_id:
+            # One manager per store: say who runs it rather than silently replace them.
+            current = db.get(User, store.manager_id)
+            raise HTTPException(status_code=409, detail={
+                "error": f"{store.name} is already managed by {current.name if current else 'someone'}"})
         store.manager_id = new_user.id
 
     if body.role == ROLE_AUDITEE:
@@ -149,6 +154,10 @@ def update_user(
             new_store = db.get(Store, d["store_id"])
             if not new_store:
                 raise HTTPException(status_code=404, detail={"error": "store not found"})
+            if new_store.manager_id and new_store.manager_id != uid:
+                current = db.get(User, new_store.manager_id)
+                raise HTTPException(status_code=409, detail={
+                    "error": f"{new_store.name} is already managed by {current.name if current else 'someone'}"})
             new_store.manager_id = uid
 
     # Replace the stores an auditee is linked to

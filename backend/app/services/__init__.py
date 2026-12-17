@@ -4,7 +4,7 @@ import datetime as dt
 from sqlalchemy import func
 
 from ..models import (
-    ROLE_AUDITEE, ROLE_AUDITOR, Audit, AuditLog, AuditorAvailability,
+    ROLE_AUDITEE, ROLE_AUDITOR, ROLE_STORE_MANAGER, Audit, AuditLog, AuditorAvailability,
     Store, StoreScore, User, UserStore,
 )
 
@@ -65,6 +65,32 @@ def next_audit_id(session) -> str:
     last = session.query(func.max(Audit.id)).scalar()
     n = int(last.split("-")[1]) + 1 if last and "-" in last else 1000
     return f"AUD-{n}"
+
+
+def managed_store_ids(session, user) -> list[str]:
+    """The store a store manager runs, as a list (empty when none is assigned).
+    Every store-manager view filters by this, so all managers see the same thing:
+    their own store and nothing else."""
+    return [sid for (sid,) in session.query(Store.id).filter(Store.manager_id == user.id)]
+
+
+def auditor_store_ids(session, user) -> list[str]:
+    """An auditor's own stores: those where they have an audit that was not cancelled."""
+    return [sid for (sid,) in session.query(Audit.store_id).filter(
+        Audit.auditor_id == user.id, Audit.status != "Cancelled").distinct()]
+
+
+def store_manager_problem(session, manager_id, store_id) -> str | None:
+    """Why `manager_id` cannot manage `store_id`, or None when it can. A store
+    manager runs exactly one store, so one who already runs another is refused."""
+    mgr = session.get(User, manager_id)
+    if not mgr or mgr.role != ROLE_STORE_MANAGER:
+        return "manager must be a store manager"
+    other = session.query(Store).filter(
+        Store.manager_id == manager_id, Store.id != store_id).first()
+    if other:
+        return f"{mgr.name} already manages {other.name} ({other.id}); a store manager runs one store"
+    return None
 
 
 def linked_auditee_ids(session, store_id) -> set[str]:

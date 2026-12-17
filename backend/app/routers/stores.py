@@ -7,13 +7,15 @@ from sqlalchemy.orm import Session
 from ..auth import get_current_user, get_staff_user, require_roles
 from ..db import get_db
 from ..models import (
-    ROLE_ADMIN, ROLE_AUDIT_MANAGER, ROLE_AUDITEE, ROLE_AUDITOR, ROLE_STORE_MANAGER, Audit,
+    ROLE_ADMIN, ROLE_AUDIT_MANAGER, ROLE_AUDITEE, ROLE_AUDITOR, ROLE_CLUSTER_HEAD,
+    ROLE_STORE_MANAGER, Audit,
     Issue, Store, User, UserStore,
 )
 from ..schemas import StoreCreate, StorePersonLink, StorePersonRemove, StoreUpdate
 from ..services import (
-    STORE_FORMATS, STORE_TYPES, auditor_conflict, link_person,
-    linked_auditee_ids, linked_people, log_action,
+    STORE_FORMATS, STORE_TYPES, auditor_conflict, auditor_store_ids, link_person,
+    linked_auditee_ids, linked_people, log_action, managed_store_ids,
+    store_manager_problem,
 )
 from ..services.alerts import notify
 
@@ -42,6 +44,19 @@ def _store(db, sid):
     if not s:
         raise HTTPException(status_code=404, detail={"error": "not found"})
     return s
+
+
+def _check_manager(db, manager_id, store_id):
+    if manager_id:
+        problem = store_manager_problem(db, manager_id, store_id)
+        if problem:
+            raise HTTPException(status_code=409, detail={"error": problem})
+
+
+def _own_store_only(db, user, sid):
+    """A store manager sees only the store they run."""
+    if user.role == ROLE_STORE_MANAGER and sid not in managed_store_ids(db, user):
+        raise HTTPException(status_code=403, detail={"error": "forbidden"})
 
 
 def _people_counts(db):
@@ -76,10 +91,14 @@ def list_stores(
 ):
     q = db.query(Store)
     if user.role == ROLE_STORE_MANAGER:
-        q = q.filter(Store.manager_id == user.id)
+        q = q.filter(Store.id.in_(managed_store_ids(db, user)))
     elif user.role == ROLE_AUDITEE:
         q = q.filter(Store.id.in_(
             db.query(UserStore.store_id).filter(UserStore.user_id == user.id)))
+    elif user.role == ROLE_AUDITOR:
+        q = q.filter(Store.id.in_(auditor_store_ids(db, user)))
+    elif user.role == ROLE_CLUSTER_HEAD:
+        q = q.filter(Store.region == user.region)
     if status:
         q = q.filter(Store.status == status)
     counts = _people_counts(db) if user.role in (ROLE_AUDIT_MANAGER, ROLE_ADMIN) else {}
@@ -103,6 +122,7 @@ def create_store(
     if db.get(Store, d["id"]):
         raise HTTPException(status_code=409, detail={"error": "store id already exists"})
     _check_format(d.get("format"))
+    _check_manager(db, d.get("manager_id"), d["id"])
     s = Store(
         id=d["id"], name=d["name"], city=d.get("city"), region=d.get("region"),
         store_format=d.get("format"), store_type=d.get("type"),
@@ -128,6 +148,8 @@ def update_store(
     d = body.model_dump(exclude_unset=True)
     if "format" in d:
         _check_format(d["format"])
+    if "manager_id" in d:
+        _check_manager(db, d["manager_id"], sid)
     for field, attr in _FIELD_MAP:
         if field in d:
             setattr(s, attr, d[field])
@@ -185,6 +207,7 @@ def store_auditors(
 ):
     """The store's own auditors: scheduling suggests these first."""
     _store(db, sid)
+    _own_store_only(db, user, sid)
     return [_person(u) for u in linked_people(db, sid, ROLE_AUDITOR)]
 
 
@@ -196,6 +219,7 @@ def store_auditees(
 ):
     """The auditees an issue at this store can be assigned to."""
     _store(db, sid)
+    _own_store_only(db, user, sid)
     return [{"id": u.id, "name": u.name, "email": u.email}
             for u in linked_people(db, sid, ROLE_AUDITEE)]
 

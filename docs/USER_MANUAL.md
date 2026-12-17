@@ -44,13 +44,21 @@ The password for **every** account is: **`pass`**
 
 ### Store Managers
 
-| Username | Name | Stores they manage |
+Each store manager runs exactly one store and sees only that store's audits,
+issues, observations, scores and exceptions.
+
+| Username | Name | Store they manage |
 |---|---|---|
-| `rao` | P. Rao | ST001 Phoenix Mall, ST008 Pacific Hub |
-| `patel` | J. Patel | ST002 DLF Avenue, ST004 Select Citywalk, ST010 Orbit Mall |
-| `singh` | N. Singh | ST003 Ub City, ST007 Elante Outpost |
-| `das` | R. Das | ST005 Nexus Mall, ST009 South City |
+| `rao` | P. Rao | ST001 Phoenix Mall |
+| `patel` | J. Patel | ST002 DLF Avenue |
+| `singh` | N. Singh | ST003 Ub City |
+| `mehta` | K. Mehta | ST004 Select Citywalk |
+| `das` | R. Das | ST005 Nexus Mall |
 | `sharma` | A. Sharma | ST006 Centra Mall |
+| `gill` | V. Gill | ST007 Elante Outpost |
+| `bose` | M. Bose | ST008 Pacific Hub |
+| `ghosh` | S. Ghosh | ST009 South City |
+| `arora` | T. Arora | ST010 Orbit Mall |
 
 ### Auditees (store staff who fix issues)
 
@@ -110,7 +118,7 @@ The password for **every** account is: **`pass`**
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | Dashboard & Analytics | ✅ | ✅ | | | | |
 | Dashboard (auditor's own) | | | ✅ | | | |
-| My Store | | | | ✅ | | |
+| My Audits | | | | ✅ | | |
 | My Issues | | | | | ✅ | |
 | Audit Management | ✅ | ✅ | ✅ (own audits) | ✅ (own stores, read-only) | | |
 | Pending Approval | ✅ | ✅ | | | | |
@@ -209,6 +217,11 @@ are not allowed to see is refused.
    - **Auditee** → tick the stores they are linked to. Only issues from these stores can be assigned to them.
    - **Cluster Head** → *Region*.
 3. **Create User**.
+
+**Store Manager Assignments** (top of User Management) lists every store manager and the store they
+run. Pick a store, or *No store*, to change it. Each store has one store manager and each store
+manager runs one store, so stores someone else runs are greyed out. A store manager sees only
+their own store.
 
 To reset a password: **Edit User → New Password** (leave blank to keep the current one).
 To block someone: **Deactivate**. They are locked out immediately. **Activate** to restore.
@@ -333,9 +346,9 @@ issue once.
 
 ### 5.7 Store Manager: follow up your stores
 
-1. **My Store**: quarter score (Q1–Q4), score trend against the 90% benchmark, open issues by
-   priority, audit results over time, recent audits and open issues. Every tile and chart opens the
-   matching list.
+1. **My Audits**: charts for the audits of your store: quarter score (Q1–Q4), audits completed and
+   scheduled, score trend against the 90% benchmark, audit results over time, audits by status and
+   recent audits. Every tile and chart opens the matching list. Issues are on **Action Taken Tracking**.
 2. **Audit Management**: read-only list of your stores' audits. Open one to view it and leave
    **Store manager feedback** (a rating and comment).
 3. **Action Taken Tracking**: issues at your stores. Record the **Action taken** and update the status.

@@ -2,7 +2,7 @@
 // into NAV_ICONS (components/navIcons.jsx); `page` is the role-map page key.
 export const NAV_ITEMS = [
   { path: '/my-dashboard', page: 'my-dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dashboard', group: 'Insights' },
-  { path: '/my-store', page: 'my-store', label: 'My Store', title: 'My Store', icon: 'my-store', group: 'My store' },
+  { path: '/my-store', page: 'my-store', label: 'My Audits', title: 'My Audits', icon: 'dashboard', group: 'My store' },
   { path: '/my-issues', page: 'my-issues', label: 'My Issues', title: 'My Issues', icon: 'issues', group: 'My issues' },
   // Managers land on the dashboard, so it heads the sidebar; the rest follows the
   // audit cycle: set up, plan, review, fix.

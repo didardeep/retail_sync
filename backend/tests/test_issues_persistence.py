@@ -38,7 +38,7 @@ def test_manager_update_persists_every_field(client, tokens, user_ids):
     url = f"/api/issues/{made['id']}"
     r = client.put(url, headers=tokens["manager"], json={
         "title": "Cash short again", "description": "d2", "priority": "Low",
-        "status": "In Progress", "assignee_id": user_ids["sm1@test"],
+        "status": "In Progress", "assignee_id": user_ids["ae2@test"],
         "due_date": "2033-04-02", "store_id": "T002"})
     assert r.status_code == 200, r.text
     rows = client.get("/api/issues", headers=tokens["manager"]).json()
@@ -47,7 +47,7 @@ def test_manager_update_persists_every_field(client, tokens, user_ids):
     assert row["description"] == "d2"
     assert row["priority"] == "Low"
     assert row["status"] == "In Progress"
-    assert row["assignee_id"] == user_ids["sm1@test"]
+    assert row["assignee_id"] == user_ids["ae2@test"]
     assert row["due_date"] == "2033-04-02"
     assert row["store_id"] == "T002"
 

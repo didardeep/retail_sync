@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from ..auth import get_staff_user, require_roles
 from ..db import get_db
-from ..models import ROLE_ADMIN, ROLE_AUDIT_MANAGER, ROLE_AUDITOR, ROLE_STORE_MANAGER, Observation, Store, User
+from ..models import ROLE_ADMIN, ROLE_AUDIT_MANAGER, ROLE_AUDITOR, ROLE_STORE_MANAGER, Observation, User
 from ..schemas import ObservationCreate, ObservationUpdate
+from ..services import managed_store_ids
 
 router = APIRouter(prefix="/api/observations", tags=["observations"])
 
@@ -21,8 +22,7 @@ def list_observations(
 ):
     q = db.query(Observation)
     if user.role == ROLE_STORE_MANAGER:
-        sm_ids = [s.id for s in db.query(Store).filter(Store.manager_id == user.id).all()]
-        q = q.filter(Observation.store_id.in_(sm_ids))
+        q = q.filter(Observation.store_id.in_(managed_store_ids(db, user)))
     elif store_id:
         q = q.filter(Observation.store_id == store_id)
     if audit_id:

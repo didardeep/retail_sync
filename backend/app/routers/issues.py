@@ -1,7 +1,6 @@
 import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user, require_roles
@@ -11,7 +10,7 @@ from ..models import (
     ROLE_HO_OPERATIONS, ROLE_STORE_MANAGER, Audit, Issue, Store, User,
 )
 from ..schemas import IssueCreate, IssueDecision, IssueReview, IssueUpdate
-from ..services import linked_auditee_ids, log_action
+from ..services import linked_auditee_ids, log_action, managed_store_ids
 from ..services.alerts import notify
 
 router = APIRouter(prefix="/api/issues", tags=["issues"])
@@ -36,13 +35,9 @@ def _parse_due(value):
         raise _bad("due_date must be a date like 2026-01-31")
 
 
-def _managed_store_ids(db, user):
-    return [s.id for s in db.query(Store.id).filter(Store.manager_id == user.id)]
-
-
 def _can_work_on(db, user, issue):
-    """A store manager works on issues assigned to them or at a store they run."""
-    return issue.assignee_id == user.id or issue.store_id in _managed_store_ids(db, user)
+    """A store manager works on the issues of the one store they run."""
+    return issue.store_id in managed_store_ids(db, user)
 
 
 def _check_refs(db, d, store_id=None):
@@ -62,6 +57,10 @@ def _check_refs(db, d, store_id=None):
         assignee = db.get(User, d["assignee_id"])
         if not assignee:
             raise _bad("unknown assignee")
+        # A store manager only gets issues from the store they run.
+        if assignee.role == ROLE_STORE_MANAGER and (
+                not store_id or store_id not in managed_store_ids(db, assignee)):
+            raise _bad("assignee must be the store manager of the issue's store")
         # An auditee only gets issues from the stores they are linked to.
         if assignee.role == ROLE_AUDITEE and (
                 not store_id or assignee.id not in linked_auditee_ids(db, store_id)):
@@ -77,9 +76,8 @@ def list_issues(
 ):
     q = db.query(Issue)
     if user.role == ROLE_STORE_MANAGER:
-        # Issues assigned to them, plus every issue at the stores they run.
-        q = q.filter(or_(Issue.assignee_id == user.id,
-                         Issue.store_id.in_(_managed_store_ids(db, user))))
+        # Every issue at the one store they run, and nothing from other stores.
+        q = q.filter(Issue.store_id.in_(managed_store_ids(db, user)))
     elif user.role == ROLE_AUDITEE:
         q = q.filter(Issue.assignee_id == user.id)
     elif user.role == ROLE_CLUSTER_HEAD:

@@ -5,17 +5,12 @@ from ..auth import get_staff_user, require_roles
 from ..db import get_db
 from ..models import (
     ROLE_ADMIN, ROLE_AUDIT_MANAGER, ROLE_STORE_MANAGER,
-    DataImport, Store, StoreScore, User,
+    DataImport, StoreScore, User,
 )
 from ..schemas import DataImportOut, StoreScoreOut
+from ..services import managed_store_ids
 
 router = APIRouter(prefix="/api", tags=["data"])
-
-
-def _sm_store_ids(db: Session, user: User) -> list[str]:
-    """Return all store IDs managed by a Store Manager."""
-    stores = db.query(Store).filter(Store.manager_id == user.id).all()
-    return [s.id for s in stores]
 
 
 @router.get("/data-imports", response_model=list[DataImportOut])
@@ -40,7 +35,7 @@ def list_store_scores(
 ):
     q = db.query(StoreScore)
     if user.role == ROLE_STORE_MANAGER:
-        ids = _sm_store_ids(db, user)
+        ids = managed_store_ids(db, user)
         q = q.filter(StoreScore.store_id.in_(ids))
     elif store_id:
         q = q.filter(StoreScore.store_id == store_id)

@@ -44,7 +44,7 @@ test('titles resolve for nested and detail routes', () => {
   assert.equal(titleFor('/questions/anything'), 'Audit Questions');
   assert.equal(titleFor('/audits/AUD-1001'), 'Audit Management');
   assert.equal(titleFor('/audits'), 'Audit Management');
-  assert.equal(titleFor('/my-store'), 'My Store');
+  assert.equal(titleFor('/my-store'), 'My Audits');
   assert.equal(titleFor('/nowhere'), 'Store Audit and Analysis');
 });
 
@@ -77,12 +77,15 @@ test('auditor sees Dashboard, Audit Management, Action Taken Tracking and Email 
   assert.equal(canAccess('STORE_MANAGER', 'my-dashboard'), false);
 });
 
-test('My Store is for store managers only; admin and manager use the Dashboard store selector', () => {
+test('My Audits is for store managers only; admin and manager use the Dashboard store selector', () => {
   assert.equal(canAccess('STORE_MANAGER', 'my-store'), true);
+  const smLabels = NAV_ITEMS.filter((n) => canAccess('STORE_MANAGER', n.page)).map((n) => n.label);
+  assert.ok(smLabels.includes('My Audits'));
+  assert.ok(!smLabels.includes('My Store'));
   for (const role of ['ADMIN', 'AUDIT_MANAGER', 'AUDITOR']) {
     assert.equal(canAccess(role, 'my-store'), false, role);
     const labels = NAV_ITEMS.filter((n) => canAccess(role, n.page)).map((n) => n.label);
-    assert.ok(!labels.includes('My Store'), role);
+    assert.ok(!labels.includes('My Audits'), role);
   }
   assert.equal(canAccess('ADMIN', 'dashboard'), true);
 });

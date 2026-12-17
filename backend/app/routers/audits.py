@@ -18,7 +18,7 @@ from ..schemas import (
 )
 from ..services import (
     SCORED_STATUSES, auditor_conflict, compute_audit_score, link_person, linked_auditee_ids,
-    linked_people, log_action, next_audit_id, sync_store_score,
+    linked_people, log_action, managed_store_ids, next_audit_id, sync_store_score,
 )
 from ..services.alerts import notify
 
@@ -118,12 +118,10 @@ def _copy_checklist_items(db, audit):
 
 
 def _own_store_ids(db, user):
-    """Stores a store manager runs, or the stores of a cluster head's region."""
+    """The store a store manager runs, or the stores of a cluster head's region."""
     if user.role == ROLE_CLUSTER_HEAD:
-        q = db.query(Store.id).filter(Store.region == user.region)
-    else:
-        q = db.query(Store.id).filter(Store.manager_id == user.id)
-    return {sid for (sid,) in q}
+        return {sid for (sid,) in db.query(Store.id).filter(Store.region == user.region)}
+    return set(managed_store_ids(db, user))
 
 
 @router.get("")
